@@ -165,7 +165,7 @@ export default function ProjectInsights({ projectId, applications, pendingApplic
           <p className="mt-2 text-sm leading-relaxed opacity-80">
             {featured
               ? `Boost again to add another ${PRICING.boostDays} days at the top of Explore.`
-              : `Boost puts this project at the top of Explore for ${PRICING.boostDays} days, with a Featured label.`}
+              : `Boost puts this project at the top of Explore for ${PRICING.boostDays} days, with a Sponsored label.`}
           </p>
           <p className="mt-4 text-2xl font-bold">{formatPrice(PRICING.boost)} <span className="text-xs font-normal opacity-70">one time</span></p>
           <button type="button" onClick={onBoost} className="mt-4 w-full rounded-full bg-[var(--bg)] px-4 py-2.5 text-sm font-semibold text-[var(--text)] transition hover:opacity-90">

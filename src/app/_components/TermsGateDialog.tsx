@@ -6,11 +6,17 @@ import { useState, useTransition } from "react";
 import { SignOutButton } from "@clerk/nextjs";
 import { acceptTermsAction } from "~/app/actions/terms";
 import { LEGAL_PATHS } from "~/lib/legal";
+import { useLang, useT } from "./LangProvider";
 
 export default function TermsGateDialog() {
   const pathname = usePathname();
   const router = useRouter();
+  const t = useT();
+  const lang = useLang();
+  const prefix = lang === "lv" ? "/lv" : "";
   const [agreed, setAgreed] = useState(false);
+  // "adult" = 18 or older, "teen" = 16 or 17; younger people can't use kvelpo.
+  const [age, setAge] = useState<"adult" | "teen" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -23,49 +29,59 @@ export default function TermsGateDialog() {
     setError(null);
     startTransition(async () => {
       try {
-        await acceptTermsAction();
+        await acceptTermsAction({ age16: true, adult: age === "adult" });
         router.refresh();
       } catch {
-        setError("Something went wrong saving your acceptance. Please try again.");
+        setError(t("gateError"));
       }
     });
   };
+
+  const box = "mt-0.5 h-4 w-4 shrink-0 accent-accent-blue";
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="terms-gate-title"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-scrim p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-scrim p-4 backdrop-blur-sm"
     >
-      <div className="card-raised w-full max-w-md p-7">
-        <p className="label-eyebrow">One last step</p>
+      <div className="card-raised my-auto w-full max-w-md p-7">
+        <p className="label-eyebrow">{t("gateEyebrow")}</p>
         <h2 id="terms-gate-title" className="mt-3 text-2xl font-bold tracking-tight text-fg">
-          Accept our terms to continue
+          {t("gateTitle")}
         </h2>
-        <p className="mt-3 text-sm leading-relaxed text-fg-secondary">
-          To use kvelpo you need to accept our Terms of Service and Privacy Policy. You only have to do this once.
-        </p>
+        <p className="mt-3 text-sm leading-relaxed text-fg-secondary">{t("gateBody")}</p>
 
-        <label className="mt-5 flex items-start gap-3 text-sm text-fg-secondary">
-          <input
-            type="checkbox"
-            checked={agreed}
-            onChange={(event) => setAgreed(event.target.checked)}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-accent-blue"
-          />
-          <span>
-            I have read and agree to the{" "}
-            <Link href="/terms" target="_blank" className="text-accent-blue hover:underline">
-              Terms of Service
-            </Link>{" "}
-            and the{" "}
-            <Link href="/privacy" target="_blank" className="text-accent-blue hover:underline">
-              Privacy Policy
-            </Link>
-            .
-          </span>
-        </label>
+        <div className="mt-5 space-y-3 text-sm text-fg-secondary">
+          <label className="flex items-start gap-3">
+            <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} className={box} />
+            <span>
+              {t("gateAgree")}{" "}
+              <Link href={`${prefix}/terms`} target="_blank" className="text-accent-blue hover:underline">
+                {t("coTermsLink")}
+              </Link>{" "}
+              {t("gateAnd")}{" "}
+              <Link href={`${prefix}/privacy`} target="_blank" className="text-accent-blue hover:underline">
+                {t("coPrivacyLink")}
+              </Link>
+              .
+            </span>
+          </label>
+
+          <fieldset className="space-y-2">
+            <legend className="mb-1 text-fg">{t("gateAgeLegend")}</legend>
+            <label className="flex items-center gap-3">
+              <input type="radio" name="age" checked={age === "teen"} onChange={() => setAge("teen")} className={box} />
+              <span>{t("gateAge16")}</span>
+            </label>
+            <label className="flex items-center gap-3">
+              <input type="radio" name="age" checked={age === "adult"} onChange={() => setAge("adult")} className={box} />
+              <span>{t("gateAge18")}</span>
+            </label>
+            <p className="text-xs text-dark-muted">{t("gateAgeNote")}</p>
+          </fieldset>
+        </div>
 
         {error ? <p className="mt-4 rounded-md bg-danger-bg p-3 text-sm text-danger">{error}</p> : null}
 
@@ -73,14 +89,14 @@ export default function TermsGateDialog() {
           <button
             type="button"
             onClick={handleAccept}
-            disabled={!agreed || pending}
+            disabled={!agreed || age === null || pending}
             className="btn-primary !px-6 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {pending ? "Saving..." : "Accept and continue"}
+            {pending ? t("gateSaving") : t("gateAccept")}
           </button>
           <SignOutButton redirectUrl="/">
             <button type="button" className="btn-secondary !px-5 text-sm">
-              Decline and sign out
+              {t("gateDecline")}
             </button>
           </SignOutButton>
         </div>

@@ -11,7 +11,7 @@ export default function DataRetentionPage() {
   return (
     <LegalPageShell title="Data Retention Policy">
           <section>
-            <h2 className="text-xl font-semibold text-fg mb-4">Last Updated: November 13, 2026</h2>
+            <h2 className="text-xl font-semibold text-fg mb-4">Last Updated: November 22, 2026</h2>
             <p className="text-sm">
               This Data Retention Policy explains how long kvelpo retains your personal information and the criteria we use for deletion.
             </p>
@@ -77,9 +77,37 @@ export default function DataRetentionPage() {
               </div>
 
               <div className="p-4 bg-dark-tertiary rounded-lg">
-                <h3 className="font-semibold text-fg mb-2">Boost Purchase Records</h3>
+                <h3 className="font-semibold text-fg mb-2">Notifications</h3>
+                <p className="mb-2"><strong>Retention Period:</strong> 6 months</p>
+                <p><strong>Purpose:</strong> Telling you about applications, decisions and warnings</p>
+                <p><strong>Deletion:</strong> Deleted automatically 6 months after they were created, or immediately when you delete your account</p>
+              </div>
+
+              <div className="p-4 bg-dark-tertiary rounded-lg">
+                <h3 className="font-semibold text-fg mb-2">Support Messages</h3>
+                <p className="mb-2"><strong>Retention Period:</strong> 12 months</p>
+                <p><strong>Purpose:</strong> Answering you and handling follow-up questions</p>
+                <p><strong>Deletion:</strong> Deleted automatically 12 months after you sent them, or immediately when you delete your account</p>
+              </div>
+
+              <div className="p-4 bg-dark-tertiary rounded-lg">
+                <h3 className="font-semibold text-fg mb-2">Reports and Moderation Records</h3>
+                <p className="mb-2"><strong>Retention Period:</strong> Reports: 12 months after they are resolved. Moderation log: up to 3 years</p>
+                <p><strong>Purpose:</strong> Keeping the platform safe and showing what was decided and why</p>
+                <p><strong>Deletion:</strong> The optional email address in a report is deleted as soon as the report is resolved. When you delete your account, reports about your profile are deleted and the rest are disconnected from your identity</p>
+              </div>
+
+              <div className="p-4 bg-dark-tertiary rounded-lg">
+                <h3 className="font-semibold text-fg mb-2">Technical Request Logs</h3>
+                <p className="mb-2"><strong>Retention Period:</strong> A short period (from about an hour to a few days, depending on the plan)</p>
+                <p><strong>Purpose:</strong> Operating and securing the hosting infrastructure</p>
+                <p><strong>Deletion:</strong> Held by our hosting provider, Vercel. We do not store IP addresses or device details in our database, apart from a salted one-way hash of the IP address kept with support messages and reports from signed-out visitors (only to limit spam), which is deleted with them</p>
+              </div>
+
+              <div className="p-4 bg-dark-tertiary rounded-lg">
+                <h3 className="font-semibold text-fg mb-2">Boost and Withdrawal Records</h3>
                 <p className="mb-2"><strong>Retention Period:</strong> Up to 7 years (accounting requirements)</p>
-                <p><strong>Purpose:</strong> Applying the Boost to the right project and keeping accounting records</p>
+                <p><strong>Purpose:</strong> Applying the Boost to the right project, handling withdrawals and refunds, and keeping accounting records</p>
                 <p><strong>Deletion:</strong> Disconnected from your identity when you delete your account. The record itself is kept</p>
               </div>
 
@@ -91,9 +119,9 @@ export default function DataRetentionPage() {
               </div>
 
               <div className="p-4 bg-dark-tertiary rounded-lg">
-                <h3 className="font-semibold text-fg mb-2">Consent Records</h3>
+                <h3 className="font-semibold text-fg mb-2">Terms Acceptance and Age Confirmation</h3>
                 <p className="mb-2"><strong>Retention Period:</strong> While your account exists</p>
-                <p><strong>Purpose:</strong> GDPR compliance and consent management</p>
+                <p><strong>Purpose:</strong> Proving what you agreed to and that you meet our age rules</p>
                 <p><strong>Deletion:</strong> Deleted immediately when you delete your account</p>
               </div>
             </div>

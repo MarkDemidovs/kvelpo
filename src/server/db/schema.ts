@@ -75,7 +75,12 @@ export const experiences = createTable("experience", (d) => ({
 // targetId is the project ID (as text) or the reported user's Clerk ID.
 export const reports = createTable("report", (d) => ({
   id: d.integer().primaryKey().generatedByDefaultAsIdentity(),
-  reporterClerkUserId: d.varchar({ length: 256 }).notNull(),
+  // Null for a report from someone who isn't signed in.
+  reporterClerkUserId: d.varchar({ length: 256 }),
+  // Optional, from signed-out reporters only: to confirm receipt and tell the outcome. Deleted once resolved.
+  reporterEmail: d.varchar({ length: 320 }),
+  // Salted hash of the signed-out reporter's IP, only to rate-limit spam.
+  ipHash: d.varchar({ length: 64 }),
   targetType: d.varchar({ length: 16 }).notNull(),
   targetId: d.varchar({ length: 256 }).notNull(),
   reason: d.varchar({ length: 32 }).notNull(),
@@ -90,6 +95,7 @@ export const reports = createTable("report", (d) => ({
 }), (t) => [
   index("reports_status_idx").on(t.status),
   index("reports_reporter_idx").on(t.reporterClerkUserId),
+  index("reports_ip_idx").on(t.ipHash),
   index("reports_target_idx").on(t.targetType, t.targetId),
 ]);
 
@@ -144,6 +150,9 @@ export const userConsent = createTable("user_consent", (d) => ({
     .timestamp({ withTimezone: true })
     .$defaultFn(() => new Date())
     .notNull(),
+  // When they confirmed they are 16 or older, and whether they said they are 18 or older.
+  ageConfirmedAt: d.timestamp({ withTimezone: true }),
+  isAdult: d.boolean().notNull().default(false),
 }));
 
 export const projects = createTable("project", (d) => ({
@@ -309,6 +318,31 @@ export const boostPurchases = createTable("boost_purchase", (d) => ({
 }), (t) => [
   uniqueIndex("boost_purchase_session_idx").on(t.stripeSessionId),
   index("boost_purchase_user_idx").on(t.clerkUserId),
+]);
+
+/**
+ * A Pro subscription the buyer withdrew from within the 14-day period (the
+ * "Withdraw from contract" button). Kept as an accounting record: when the
+ * account is deleted it is disconnected from the person, not removed.
+ */
+export const withdrawals = createTable("withdrawal", (d) => ({
+  id: d.integer().primaryKey().generatedByDefaultAsIdentity(),
+  clerkUserId: d.varchar({ length: 256 }).notNull(),
+  stripeSubscriptionId: d.varchar({ length: 256 }).notNull(),
+  // Null when nothing was left to refund, or while the refund is still being issued.
+  stripeRefundId: d.varchar({ length: 256 }),
+  amountPaid: d.integer().notNull(),
+  amountRefunded: d.integer().notNull().default(0),
+  currency: d.varchar({ length: 8 }).notNull(),
+  // "completed" once the subscription is ended and the refund issued; "refund_failed" needs a manual refund.
+  status: d.varchar({ length: 32 }).notNull().default("pending"),
+  createdAt: d
+    .timestamp({ withTimezone: true })
+    .$defaultFn(() => new Date())
+    .notNull(),
+}), (t) => [
+  uniqueIndex("withdrawal_subscription_idx").on(t.stripeSubscriptionId),
+  index("withdrawal_user_idx").on(t.clerkUserId),
 ]);
 
 /** A direct-message conversation between two people. userA is always the smaller Clerk id. */

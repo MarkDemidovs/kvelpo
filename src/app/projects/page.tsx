@@ -110,7 +110,7 @@ export default function MyProjectsPage() {
                       ) : null}
                       {project.featured ? (
                         <span className="rounded-full bg-accent-blue/12 px-2.5 py-1 text-[11px] font-semibold text-accent-blue">
-                          Featured{project.boostedUntil ? ` · ends in ${Math.max(1, Math.ceil((new Date(project.boostedUntil).getTime() - Date.now()) / 86_400_000))}d` : ''}
+                          Sponsored{project.boostedUntil ? ` · ends in ${Math.max(1, Math.ceil((new Date(project.boostedUntil).getTime() - Date.now()) / 86_400_000))}d` : ''}
                         </span>
                       ) : null}
                     </div>

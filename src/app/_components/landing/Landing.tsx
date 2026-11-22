@@ -4,7 +4,9 @@ import { SignInButton } from "@clerk/nextjs";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatPrice, PRICING } from "~/lib/pricing";
+import { fill } from "~/lib/i18n";
 import Reveal from "../Reveal";
+import { useT } from "../LangProvider";
 
 /** Opens the sign-in modal, then drops the visitor straight into "create a project". */
 function PostIdeaButton({ className = "btn-primary", children = "Post your idea" }: { className?: string; children?: ReactNode }) {
@@ -395,7 +397,7 @@ function Bento() {
         <Reveal className="rounded-3xl bg-dark-secondary p-7 md:col-span-2">
           <h3 className="text-lg font-semibold text-fg">Boost when it matters</h3>
           <p className="mt-1.5 max-w-md text-sm text-fg-secondary">
-            Put your project at the top of Explore for {PRICING.boostDays} days with a Featured label. {formatPrice(PRICING.boost)}, one time.
+            Put your project at the top of Explore for {PRICING.boostDays} days with a Sponsored label. {formatPrice(PRICING.boost)}, one time.
           </p>
           <div className="mt-6 flex items-center justify-between gap-3 rounded-2xl border border-dark-subtle bg-dark-primary px-4 py-3.5">
             <div className="min-w-0">
@@ -403,7 +405,7 @@ function Bento() {
               <p className="text-xs text-dark-muted">2 roles open · Posted today</p>
             </div>
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent-blue/12 px-3 py-1 text-xs font-semibold text-accent-blue">
-              Featured
+              Sponsored
               <svg className="h-3 w-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
               </svg>
@@ -418,22 +420,24 @@ function Bento() {
 /* -------------------------------------------------------------- pricing */
 
 function PricingStrip() {
+  const t = useT();
   return (
     <section className="mx-auto max-w-6xl px-4 pb-20">
       <Reveal className="flex flex-col gap-5 rounded-3xl border border-dark-subtle p-7 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-fg">Free to start.</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-fg">{t("lpFree")}</h2>
           <p className="mt-1 text-sm text-fg-secondary">
-            Pro is {formatPrice(PRICING.proMonthly)} a month when you need more. Boost any project for {formatPrice(PRICING.boost)}.
+            {fill(t("lpPro"), { price: formatPrice(PRICING.proMonthly) })} {fill(t("lpBoost"), { price: formatPrice(PRICING.boost) })}{" "}
+            <span className="text-xs text-dark-muted">{t("lpPriceNote")}</span>
           </p>
         </div>
         <div className="flex gap-3">
           <Link href="/profile/subscription" className="btn-secondary !px-5 !py-2.5 text-sm">
-            See pricing
+            {t("lpSeePricing")}
           </Link>
           <SignInButton mode="modal">
             <button type="button" className="btn-primary !px-5 !py-2.5 text-sm">
-              Get started
+              {t("lpStart")}
             </button>
           </SignInButton>
         </div>

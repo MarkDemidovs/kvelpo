@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "~/server/db";
 import { notifications, profiles, projects } from "~/server/db/schema";
 import { getAdminUserId, isAdminUser } from "~/server/admin";
-import { logModerationAction, MAX_MODERATION_REASON, readReason } from "~/server/moderation";
+import { APPEAL_NOTE, emailModerationNotice, logModerationAction, MAX_MODERATION_REASON, readReason } from "~/server/moderation";
 
 type RouteContext = { params: Promise<{ userId: string }> };
 
@@ -52,10 +52,11 @@ export async function POST(req: Request, { params }: RouteContext) {
           clerkUserId: targetId,
           projectId,
           type: "admin_warning",
-          message: `Warning from the kvelpo team${projectName ? ` about "${projectName}"` : ""}: ${reason}`,
+          message: `Warning from the kvelpo team${projectName ? ` about "${projectName}"` : ""}: ${reason}${APPEAL_NOTE}`,
         });
         await logModerationAction({ ...log, action: "warn" }, tx);
       });
+      await emailModerationNotice(targetId, { action: "warn", reason, projectName });
       return Response.json({ ok: true });
     }
 
@@ -71,6 +72,7 @@ export async function POST(req: Request, { params }: RouteContext) {
           .onConflictDoUpdate({ target: profiles.clerkUserId, set: { bannedAt: new Date(), bannedReason: reason } });
         await logModerationAction({ ...log, action: "ban" }, tx);
       });
+      await emailModerationNotice(targetId, { action: "ban", reason, projectName });
       return Response.json({ ok: true, banned: true });
     }
 

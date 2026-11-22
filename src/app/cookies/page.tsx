@@ -1,158 +1,114 @@
 import Link from "next/link";
 import LegalPageShell from "~/app/_components/LegalPageShell";
 import type { Metadata } from "next";
+import { COMPANY } from "~/lib/company";
 
 export const metadata: Metadata = {
   title: "Cookie Policy",
   description: "Which cookies kvelpo uses and why.",
-  alternates: { canonical: "/cookies" },
+  alternates: { canonical: "/cookies", languages: { lv: "/lv/cookies", en: "/cookies" } },
 };
+
+const h2 = "text-xl font-semibold text-fg mb-4";
+const th = "px-3 py-2 text-left font-semibold text-fg";
+const td = "px-3 py-2 align-top";
+
+// Name, kind, purpose, duration, who sets it, whether consent is needed.
+const items: Array<[string, string, string, string, string]> = [
+  ["__session, __client_uat (names may carry a suffix)", "Cookie", "Keeps you signed in and tells the site whether you are signed in (Clerk sign-in)", "Session cookie renewed while you are signed in; __client_uat up to 1 year", "Clerk, first party for kvelpo.com"],
+  ["__client (and other Clerk cookies on Clerk's own sign-in address)", "Cookie", "Clerk's sign-in security and session handling. Bot protection during sign-up may set a short-lived cookie too (about 30 minutes)", "Up to 1 year", "Clerk"],
+  ["kvelpo-lang", "Cookie", "Remembers the language (English or Latvian) you picked. Only set if you click the language switch", "1 year", "kvelpo, first party"],
+  ["app-consent-status", "Cookie (old)", "Remembered an earlier cookie banner choice. We no longer set or read it", "Expires by itself, up to 1 year after it was set", "kvelpo, first party"],
+  ["kvelpo-theme", "Local storage", "Remembers your light, dark or system theme. Stays on your device and is not sent to us", "Until you clear your browser data", "kvelpo, first party"],
+  ["kvelpo-hide-how-it-works", "Local storage", "Remembers that you hid the “how it works” tips. Stays on your device and is not sent to us", "Until you clear your browser data", "kvelpo, first party"],
+  ["Stripe checkout cookies", "Cookie", "Payment security and fraud prevention. These are set by Stripe on its own checkout pages (checkout.stripe.com), not on kvelpo.com, and only when you go to pay", "Set by Stripe", "Stripe, third party"],
+];
 
 export default function CookiesPage() {
   return (
-    <LegalPageShell title="Cookie Policy">
+    <LegalPageShell title="Cookie Policy" lang="en" alternateHref="/lv/cookies">
           <section>
-            <h2 className="text-xl font-semibold text-fg mb-4">Last Updated: November 13, 2026</h2>
+            <h2 className={h2}>Last Updated: November 22, 2026</h2>
             <p className="text-sm">
-              This Cookie Policy explains how kvelpo uses cookies and similar technologies to collect, store, and process your information. 
-              This policy is designed to comply with the General Data Protection Regulation (GDPR) and ePrivacy Directive.
+              This Cookie Policy explains how kvelpo uses cookies and similar technologies. It follows the General Data Protection Regulation (GDPR) and the ePrivacy rules.
             </p>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-fg mb-4">1. What Are Cookies?</h2>
+            <h2 className={h2}>1. We Only Use Essential and Functional Storage</h2>
             <div className="space-y-3 text-sm">
-              <p>Cookies are small text files that are stored on your device when you visit websites. They are widely used to make websites work more efficiently and to provide information to website owners.</p>
-              <p>Similar technologies we use include:</p>
-              <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Local Storage:</strong> Browser storage on your own device. We use it to remember your light or dark theme choice and whether you hid the &quot;how it works&quot; tips. This information stays on your device and is not sent to us</li>
-                <li><strong>Session Storage:</strong> Temporary browser storage for session data</li>
-              </ul>
+              <p>
+                kvelpo only uses cookies and browser storage that are needed to run the site (staying signed in, security) or that you asked for (your theme and language). Because of that we do not need your consent for them, so we do <strong>not</strong> show a cookie banner.
+              </p>
+              <p>
+                We do not use analytics, advertising, or marketing cookies, and we do not use device fingerprinting or cross-site tracking. We count page views anonymously on our own servers, without cookies or browser storage and without storing anything that identifies you (see our <Link href="/privacy" className="text-accent-blue hover:underline">Privacy Policy</Link>). If we ever add optional cookies, we will update this policy, ask for your consent first, show &quot;Reject&quot; as clearly as &quot;Accept&quot;, load nothing optional before you choose, and let you withdraw with one click on the <Link href="/consent" className="text-accent-blue hover:underline">Privacy choices page</Link>.
+              </p>
             </div>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-fg mb-4">2. How We Use Cookies</h2>
-            <div className="space-y-4 text-sm">
-              <p>We use cookies for the following purposes:</p>
-              
-              <div className="p-4 bg-dark-tertiary rounded-lg">
-                <h3 className="font-semibold text-fg mb-2">Essential Cookies (Required)</h3>
-                <p className="mb-2">These cookies are necessary for the website to function properly. They enable:</p>
-                <ul className="list-disc pl-5 space-y-1">
-                  <li>User authentication and session management (via Clerk)</li>
-                  <li>Security and fraud prevention</li>
-                  <li>Basic functionality and navigation</li>
-                </ul>
-                <p className="mt-2"><strong>Processing Basis:</strong> Contract performance and legitimate interests</p>
-                <p><strong>Consent Required:</strong> No (automatically applied)</p>
-              </div>
-
-              <div className="p-4 bg-dark-tertiary rounded-lg">
-                <h3 className="font-semibold text-fg mb-2">Functional Cookies</h3>
-                <p className="mb-2">These cookies enable enhanced functionality and personalization:</p>
-                <ul className="list-disc pl-5 space-y-1">
-                  <li>Remembering your preferences and settings</li>
-                  <li>Remembering your consent preferences</li>
-                </ul>
-                <p className="mt-2"><strong>Processing Basis:</strong> Legitimate interests</p>
-                <p><strong>Consent Required:</strong> No (can be disabled in settings)</p>
-              </div>
+            <h2 className={h2}>2. Every Cookie and Storage Key</h2>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-dark-subtle">
+                    <th className={th}>Name</th>
+                    <th className={th}>Kind</th>
+                    <th className={th}>Purpose</th>
+                    <th className={th}>Duration</th>
+                    <th className={th}>Set by</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map(([name, kind, purpose, duration, by]) => (
+                    <tr key={name} className="border-b border-dark-subtle">
+                      <td className={`${td} font-mono text-xs`}>{name}</td>
+                      <td className={td}>{kind}</td>
+                      <td className={td}>{purpose}</td>
+                      <td className={td}>{duration}</td>
+                      <td className={td}>{by}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-
             <p className="mt-4 text-sm">
-              We do not use analytics, advertising, or marketing cookies, and we do not use device fingerprinting or cross-site tracking. We do count page views anonymously on our own servers, without cookies or browser storage and without storing anything that identifies you (see our Privacy Policy). If that changes, we will update this policy and, where required, ask for your consent first.
+              Clerk and Stripe have their own privacy and cookie policies. We do not load any Vercel analytics or tracking product. Our hosting provider, Vercel, may process technical request data to operate the infrastructure.
             </p>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-fg mb-4">3. Third-Party Cookies</h2>
+            <h2 className={h2}>3. Managing Cookies</h2>
             <div className="space-y-3 text-sm">
-              <p>We allow certain third parties to place cookies on your device:</p>
-              <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Clerk:</strong> Authentication and session management</li>
-                <li><strong>Stripe:</strong> Payment processing and security</li>
-              </ul>
-              <p className="mt-4">Our hosting provider, Vercel, may process technical request data to operate our infrastructure, but we do not use any Vercel analytics or tracking product.</p>
-              <p className="mt-4">These third parties have their own privacy policies and cookie policies. We encourage you to review their policies for detailed information.</p>
+              <p>You can block or delete cookies in your browser settings, and clear local storage in your browser&apos;s site data settings. Blocking the sign-in cookies means you cannot sign in. You can change the language with the switch in the footer and the theme in Settings.</p>
             </div>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-fg mb-4">4. Cookie Duration</h2>
+            <h2 className={h2}>4. Your Rights</h2>
             <div className="space-y-3 text-sm">
-              <p>Our cookies have different durations depending on their purpose:</p>
-              <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Session Cookies:</strong> Expire when you close your browser</li>
-                <li><strong>Persistent Cookies:</strong> Expire after 30 days to 1 year</li>
-                <li><strong>Authentication Cookies:</strong> Expire after 7 days to 30 days</li>
-                <li><strong>Consent Cookies:</strong> Expire after 1 year</li>
-              </ul>
+              <p>Under the GDPR you can ask for access to, correction or deletion of your data, and object to processing. Where we rely on consent you can withdraw it at any time. You can use the <Link href="/consent" className="text-accent-blue hover:underline">Privacy choices page</Link> or contact {COMPANY.privacyEmail}.</p>
             </div>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-fg mb-4">5. Managing Your Cookie Preferences</h2>
-            <div className="space-y-3 text-sm">
-              <p>You have several options to manage cookies:</p>
-              
-              <div className="p-4 bg-dark-tertiary rounded-lg">
-                <h3 className="font-semibold text-fg mb-2">Through Our Consent Banner</h3>
-                <p>You can accept or reject non-essential cookies when you first visit our site (for EU users). You can change your preferences anytime in our <Link href="/consent" className="text-accent-blue hover:underline">Consent Center</Link>.</p>
-              </div>
-
-              <div className="p-4 bg-dark-tertiary rounded-lg">
-                <h3 className="font-semibold text-fg mb-2">Through Browser Settings</h3>
-                <p>Most web browsers allow you to control cookies through their settings. You can:</p>
-                <ul className="list-disc pl-5 space-y-1">
-                  <li>Block all cookies</li>
-                  <li>Delete existing cookies</li>
-                  <li>Set notifications when cookies are set</li>
-                  <li>Block third-party cookies</li>
-                </ul>
-                <p className="mt-2">Note that blocking essential cookies may affect your ability to use our service.</p>
-              </div>
-
-              <div className="p-4 bg-dark-tertiary rounded-lg">
-                <h3 className="font-semibold text-fg mb-2">Through Device Settings</h3>
-                <p>Mobile devices also have cookie management options in their browser settings.</p>
-              </div>
-            </div>
-          </section>
-
-          <section>
-            <h2 className="text-xl font-semibold text-fg mb-4">6. Your Rights Under GDPR</h2>
-            <div className="space-y-3 text-sm">
-              <p>Under the GDPR, you have the right to:</p>
-              <ul className="list-disc pl-5 space-y-1">
-                <li>Withdraw your consent at any time</li>
-                <li>Access information about cookies we use</li>
-                <li>Request deletion of your data processed via cookies</li>
-                <li>Object to certain types of cookie processing</li>
-              </ul>
-              <p className="mt-4">You can exercise these rights through our <Link href="/consent" className="text-accent-blue hover:underline">Consent Center</Link> or by contacting privacy@kvelpo.com.</p>
-            </div>
-          </section>
-
-          <section>
-            <h2 className="text-xl font-semibold text-fg mb-4">7. Updates to This Policy</h2>
+            <h2 className={h2}>5. Updates to This Policy</h2>
             <p className="text-sm">
-              We may update this Cookie Policy from time to time to reflect changes in our practices, technology, or legal requirements. 
-              We will notify you of any material changes by posting the updated policy on this page and updating the "Last Updated" date.
+              We may update this Cookie Policy to reflect changes in our practices, technology, or legal requirements, and will update the &quot;Last Updated&quot; date when we do.
             </p>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-fg mb-4">8. Contact Information</h2>
+            <h2 className={h2}>6. Contact Information</h2>
             <div className="mt-4 p-4 bg-dark-tertiary rounded-lg">
-              <p className="text-sm"><strong>Company:</strong> Kvelpo SIA</p>
-              <p className="text-sm"><strong>Email:</strong> privacy@kvelpo.com</p>
-              <p className="text-sm"><strong>Address:</strong> "Melnāji", Suntažu pagasts, Ogres novads, LV-5060, Latvia</p>
+              <p className="text-sm"><strong>Company:</strong> {COMPANY.name}</p>
+              <p className="text-sm"><strong>Email:</strong> {COMPANY.privacyEmail}</p>
+              <p className="text-sm"><strong>Address:</strong> {COMPANY.address}</p>
             </div>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-fg mb-4">9. Additional Resources</h2>
+            <h2 className={h2}>7. Additional Resources</h2>
             <div className="flex flex-wrap gap-4">
               <Link href="/privacy" className="btn-secondary !px-4 !py-2 text-sm">
                 Privacy Policy
@@ -161,7 +117,7 @@ export default function CookiesPage() {
                 Terms of Service
               </Link>
               <Link href="/consent" className="btn-secondary !px-4 !py-2 text-sm">
-                Consent Center
+                Privacy choices
               </Link>
             </div>
           </section>

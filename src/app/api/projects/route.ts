@@ -40,9 +40,9 @@ type ProjectListItem = {
 
 /** What the list endpoint returns: the row plus the derived Explore flags. */
 type ProjectListResponseItem = Omit<ProjectListItem, "ownerMembership"> & {
-  /** Currently boosted: shows the "Featured" label and sorts first. */
+  /** Currently boosted: shows the "Sponsored" label and sorts first. */
   featured: boolean;
-  /** Owner is on Pro: shows the verified badge. */
+  /** Owner is on Pro: shows the Pro badge. */
   ownerVerified: boolean;
 };
 

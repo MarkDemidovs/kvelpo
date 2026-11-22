@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { NextResponse } from "next/server";
 import getStripe, { syncMembershipFromSubscription } from "~/server/stripe";
 import { applyBoostFromSession } from "~/server/boost";
+import { sendPurchaseConfirmation } from "~/server/emails";
 
 export async function POST(req: Request) {
   const sig = req.headers.get("stripe-signature") ?? "";
@@ -49,6 +50,19 @@ export async function POST(req: Request) {
 
         await syncMembershipFromSubscription(subscription, userId);
         console.log(`✅ Synced membership for ${userId} from checkout session ${session.id}`);
+
+        // The purchase confirmation (what was bought, price, Terms, how to withdraw).
+        const to = session.customer_details?.email ?? session.customer_email;
+        if (to && session.payment_status === "paid") {
+          const item = subscription.items.data[0];
+          await sendPurchaseConfirmation(to, session.metadata?.lang === "lv" ? "lv" : "en", {
+            kind: "pro",
+            yearly: Boolean(item?.price.id && item.price.id === process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO_YEARLY),
+            amountTotal: session.amount_total,
+            currency: session.currency,
+            renewsOn: item?.current_period_end ? new Date(item.current_period_end * 1000) : null,
+          });
+        }
         break;
       }
 

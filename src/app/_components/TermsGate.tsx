@@ -16,12 +16,12 @@ export default async function TermsGate() {
 
   try {
     const record = await db
-      .select({ termsVersion: userConsent.termsVersion, privacyVersion: userConsent.privacyVersion })
+      .select({ termsVersion: userConsent.termsVersion, privacyVersion: userConsent.privacyVersion, ageConfirmedAt: userConsent.ageConfirmedAt })
       .from(userConsent)
       .where(eq(userConsent.userId, userId))
       .then((rows) => rows[0]);
 
-    if (record && record.termsVersion >= TERMS_VERSION && record.privacyVersion >= PRIVACY_VERSION) {
+    if (record?.ageConfirmedAt && record.termsVersion >= TERMS_VERSION && record.privacyVersion >= PRIVACY_VERSION) {
       return null;
     }
   } catch (error) {

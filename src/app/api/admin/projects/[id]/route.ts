@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "~/server/db";
 import { notifications, projects } from "~/server/db/schema";
 import { getAdminUserId } from "~/server/admin";
-import { logModerationAction, MAX_MODERATION_REASON, readReason } from "~/server/moderation";
+import { APPEAL_NOTE, emailModerationNotice, logModerationAction, MAX_MODERATION_REASON, readReason } from "~/server/moderation";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -63,7 +63,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
         clerkUserId: project.ownerId,
         projectId: project.id,
         type: "admin_edit",
-        message: `The kvelpo team edited your project "${row?.name ?? project.name}".${reason ? ` Reason: ${reason}` : ""}`,
+        message: `The kvelpo team edited your project "${row?.name ?? project.name}".${reason ? ` Reason: ${reason}` : ""}${APPEAL_NOTE}`,
       });
       await logModerationAction(
         { adminClerkUserId: adminId, action: "edit", targetClerkUserId: project.ownerId, projectId: project.id, projectName: row?.name ?? project.name, reason },
@@ -71,6 +71,9 @@ export async function PATCH(req: Request, { params }: RouteContext) {
       );
       return row;
     });
+    if (reason) {
+      await emailModerationNotice(project.ownerId, { action: "remove", reason, projectName: updated?.name ?? project.name });
+    }
     return Response.json(updated);
   } catch (error) {
     console.error("Admin project edit failed:", error);
@@ -104,13 +107,14 @@ export async function DELETE(req: Request, { params }: RouteContext) {
         clerkUserId: project.ownerId,
         projectId: null,
         type: "admin_delete",
-        message: `The kvelpo team removed your project "${project.name}". Reason: ${reason}`,
+        message: `The kvelpo team removed your project "${project.name}". Reason: ${reason}${APPEAL_NOTE}`,
       });
       await logModerationAction(
         { adminClerkUserId: adminId, action: "delete", targetClerkUserId: project.ownerId, projectId: project.id, projectName: project.name, reason },
         tx,
       );
     });
+    await emailModerationNotice(project.ownerId, { action: "remove", reason, projectName: project.name });
     return new Response(null, { status: 204 });
   } catch (error) {
     console.error("Admin project delete failed:", error);

@@ -7,7 +7,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import CreateProjectModal from './CreateProjectModal';
 import Landing from './_components/landing/Landing';
-import VerifiedBadge from './_components/VerifiedBadge';
+import ProBadge from './_components/ProBadge';
+import { useLang } from './_components/LangProvider';
 import { ProjectCardSkeletonGrid } from './_components/Skeleton';
 import { PROJECT_CATEGORIES, type ProjectCategory } from '~/lib/categories';
 import { isPro } from '~/lib/membership';
@@ -26,7 +27,7 @@ interface Project {
   createdAt: Date;
   updatedAt: Date;
   rolesNeededCount?: number;
-  /** Currently boosted: sorts first and shows the Featured label. */
+  /** Currently boosted: sorts first and shows the Sponsored label. */
   featured?: boolean;
   /** Owner is on Pro. */
   ownerVerified?: boolean;
@@ -71,6 +72,7 @@ const HOW_IT_WORKS = [
 ];
 
 function HomeFeedContent() {
+  const lang = useLang();
   const { user } = useUser();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -308,6 +310,10 @@ function HomeFeedContent() {
             <div>
               <h2 className="text-[28px] font-bold tracking-tight text-fg">Explore projects</h2>
               <p className="mt-1.5 text-sm text-fg-secondary">Open projects looking for teammates. Apply to the ones that fit your skills.</p>
+              <p className="mt-1 max-w-xl text-xs text-dark-muted">
+                Newest first by default. Projects marked Sponsored are paid placements shown at the top, and Pro members&apos; projects get priority placement for their first 30 days.{' '}
+                <Link href={`${lang === 'lv' ? '/lv' : ''}/terms#explore-ordering`} className="text-accent-blue hover:underline">How Explore is ordered</Link>
+              </p>
             </div>
             <div className="relative w-full sm:w-72">
               <svg className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-dark-muted" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
@@ -484,14 +490,14 @@ function ProjectCard({
             >
               {ownerName}
             </Link>
-            {project.ownerVerified ? <VerifiedBadge className="h-3.5 w-3.5" /> : null}
+            {project.ownerVerified ? <ProBadge /> : null}
           </div>
           <p className="text-xs text-dark-muted">{timeAgo(project.createdAt)}</p>
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
           {project.featured ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-accent-blue/12 px-2.5 py-1 text-[11px] font-semibold text-accent-blue">
-              Featured
+              Sponsored
               <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" /></svg>
             </span>
           ) : null}

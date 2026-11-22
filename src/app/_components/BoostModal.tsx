@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { BOOST_OPTIONS, formatPrice, type BoostDays } from "~/lib/pricing";
+import { fill } from "~/lib/i18n";
+import CheckoutConsents, { type CheckoutConfirmation } from "./CheckoutConsents";
+import { useT } from "./LangProvider";
 
 export interface BoostableProject {
   id: number;
@@ -14,6 +17,8 @@ export interface BoostableProject {
 
 /** "Boost your project": one-time Stripe payment that puts the project at the top of Explore. */
 export default function BoostModal({ project, onClose }: { project: BoostableProject; onClose: () => void }) {
+  const t = useT();
+  const [confirmation, setConfirmation] = useState<CheckoutConfirmation | null>(null);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [days, setDays] = useState<BoostDays>(BOOST_OPTIONS[0].days);
@@ -31,16 +36,17 @@ export default function BoostModal({ project, onClose }: { project: BoostablePro
   }, [onClose, paying]);
 
   const pay = async () => {
+    if (!confirmation) return;
     setError(null);
     setPaying(true);
     try {
       const res = await fetch("/api/stripe/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "boost", projectId: project.id, days: chosen.days }),
+        body: JSON.stringify({ type: "boost", projectId: project.id, days: chosen.days, confirm: confirmation }),
       });
       const data = (await res.json().catch(() => null)) as { url?: string; error?: string } | null;
-      if (!res.ok || !data?.url) throw new Error(data?.error ?? "Couldn't start checkout. Please try again.");
+      if (!res.ok || !data?.url) throw new Error(data?.error ?? t("bmGenericError"));
       window.location.href = data.url;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -60,12 +66,12 @@ export default function BoostModal({ project, onClose }: { project: BoostablePro
           </button>
         </div>
 
-        <h2 className="mt-4 text-2xl font-bold tracking-tight text-fg">Boost your project</h2>
+        <h2 className="mt-4 text-2xl font-bold tracking-tight text-fg">{t("bmTitle")}</h2>
         <p className="mt-2 text-sm leading-relaxed text-fg-secondary">
-          {project.name} moves to the top of Explore and search, with a Featured label.
+          {fill(t("bmBody"), { name: project.name })}
         </p>
 
-        <div className="mt-5 space-y-3" role="radiogroup" aria-label="Boost length">
+        <div className="mt-5 space-y-3" role="radiogroup" aria-label={t("bmLength")}>
           {options.map((option) => {
             const selected = option.days === chosen.days;
             return (
@@ -79,8 +85,8 @@ export default function BoostModal({ project, onClose }: { project: BoostablePro
               >
                 <span className={`flex h-5 w-5 shrink-0 rounded-full border-[6px] ${selected ? "border-[var(--btn-primary-bg)]" : "border-dark-subtle"}`} aria-hidden="true" />
                 <span className="flex-1">
-                  <span className="block text-[15px] font-semibold text-fg">{option.days} days</span>
-                  <span className="block text-xs text-fg-secondary">{option.blurb}</span>
+                  <span className="block text-[15px] font-semibold text-fg">{fill(t("bmDays"), { n: option.days })}</span>
+                  <span className="block text-xs text-fg-secondary">{option.days === 14 ? t("bmBlurb14") : t("bmBlurb7")}</span>
                 </span>
                 <span className="text-lg font-bold text-fg">{formatPrice(option.price)}</span>
               </button>
@@ -88,15 +94,15 @@ export default function BoostModal({ project, onClose }: { project: BoostablePro
           })}
         </div>
 
-        <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-dark-muted">How it will look in Explore</p>
+        <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-dark-muted">{t("bmPreview")}</p>
         <div className="mt-3 rounded-2xl border border-dark-subtle p-4">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-blue/12 text-[11px] font-semibold uppercase text-accent-blue">{project.ownerName.slice(0, 2)}</span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-medium text-fg">{project.ownerName}</p>
-              <p className="text-xs text-dark-muted">Posted recently</p>
+              <p className="text-xs text-dark-muted">{t("bmPosted")}</p>
             </div>
-            <span className="rounded-full bg-accent-blue/12 px-2.5 py-1 text-[11px] font-semibold text-accent-blue">Featured</span>
+            <span className="rounded-full bg-accent-blue/12 px-2.5 py-1 text-[11px] font-semibold text-accent-blue">{t("bmSponsored")}</span>
           </div>
           <p className="mt-3 text-[16px] font-semibold text-fg">{project.name}</p>
           {project.description ? <p className="mt-1 line-clamp-2 text-sm text-fg-secondary">{project.description}</p> : null}
@@ -108,22 +114,26 @@ export default function BoostModal({ project, onClose }: { project: BoostablePro
             </div>
           ) : null}
           <div className="mt-3 flex items-center justify-between border-t border-dark-subtle pt-3 text-[13px]">
-            <span className="text-dark-muted">{project.openRoles} role{project.openRoles === 1 ? "" : "s"} open</span>
-            <span className="font-semibold text-accent-blue">View project</span>
+            <span className="text-dark-muted">{project.openRoles === 1 ? t("bmRole1") : fill(t("bmRoles"), { n: project.openRoles })}</span>
+            <span className="font-semibold text-accent-blue">{t("bmViewProject")}</span>
           </div>
+        </div>
+
+        <div className="mt-5 border-t border-dark-subtle pt-5">
+          <CheckoutConsents kind="boost" onChange={setConfirmation} />
         </div>
 
         {error ? <p className="mt-4 rounded-xl bg-danger-bg p-3 text-sm text-danger">{error}</p> : null}
 
         <div className="mt-6 flex justify-end gap-3">
           <button type="button" onClick={onClose} disabled={paying} className="btn-secondary !px-5 !py-2.5 text-sm">
-            Cancel
+            {t("coCancel")}
           </button>
-          <button type="button" onClick={() => void pay()} disabled={paying || !available} className="btn-primary !px-5 !py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50">
-            {available ? (paying ? "Opening checkout..." : `Pay ${formatPrice(chosen.price)}`) : "Coming soon"}
+          <button type="button" onClick={() => void pay()} disabled={paying || !available || !confirmation} className="btn-primary !px-5 !py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50">
+            {available ? (paying ? t("coOpening") : fill(t("bmPay"), { price: formatPrice(chosen.price) })) : t("comingSoon")}
           </button>
         </div>
-        <p className="mt-4 text-center text-xs text-dark-muted">One time payment through Stripe. No subscription.</p>
+        <p className="mt-4 text-center text-xs text-dark-muted">{t("bmNote")}</p>
       </div>
     </div>
   );

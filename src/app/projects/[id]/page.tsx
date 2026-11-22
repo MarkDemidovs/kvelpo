@@ -12,7 +12,7 @@ import BoostModal from "~/app/_components/BoostModal";
 import EditProjectModal from "~/app/_components/EditProjectModal";
 import MessageButton from "~/app/_components/MessageButton";
 import ProjectInsights from "~/app/_components/ProjectInsights";
-import VerifiedBadge from "~/app/_components/VerifiedBadge";
+import ProBadge from "~/app/_components/ProBadge";
 
 interface RoleNeeded {
   id: number;
@@ -371,7 +371,7 @@ export default function ProjectDetailPage() {
                     )}
                     {project.featured ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-accent-blue/12 px-2.5 py-1 text-[11px] font-semibold text-accent-blue">
-                        Featured
+                        Sponsored
                         <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" /></svg>
                       </span>
                     ) : null}
@@ -391,11 +391,11 @@ export default function ProjectDetailPage() {
                         <Link href={`/profile/${encodeURIComponent(project.clerkUserId)}`} className="truncate text-[15px] font-medium text-fg hover:text-accent-blue">
                           {ownerName}
                         </Link>
-                        {project.ownerVerified ? <VerifiedBadge className="h-3.5 w-3.5" /> : null}
+                        {project.ownerVerified ? <ProBadge /> : null}
                       </div>
                       <p className="text-[13px] text-dark-muted">
                         Project owner &middot; Posted {timeAgo(project.createdAt)}
-                        {project.featured ? " · Featured" : ""}
+                        {project.featured ? " · Sponsored" : ""}
                         {!project.isPublic ? " · Private" : ""}
                       </p>
                     </div>

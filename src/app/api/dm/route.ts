@@ -1,8 +1,9 @@
 import { auth } from "@clerk/nextjs/server";
-import { desc, eq, inArray, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { db } from "~/server/db";
 import { dmThreads, profiles } from "~/server/db/schema";
-import { getOrCreateThread } from "~/server/dm";
+import { getOrCreateThread, orderPair } from "~/server/dm";
+import { isMinor, sharesProject } from "~/server/minors";
 
 /** My direct-message threads, newest activity first. */
 export async function GET(request: Request) {
@@ -66,6 +67,24 @@ export async function POST(request: Request) {
       .then((rows) => rows[0]);
     if (!other || other.bannedAt) {
       return Response.json({ error: "That person can't be messaged." }, { status: 404 });
+    }
+
+    // To protect people under 18: when one of the two is under 18 and the other isn't, a new
+    // conversation can only start once they are on the same project. Existing ones carry on.
+    const [userA, userB] = orderPair(userId, otherId);
+    const existing = await db
+      .select({ id: dmThreads.id })
+      .from(dmThreads)
+      .where(and(eq(dmThreads.userA, userA), eq(dmThreads.userB, userB)))
+      .then((rows) => rows[0]);
+    if (!existing) {
+      const [meMinor, otherMinor] = await Promise.all([isMinor(userId), isMinor(otherId)]);
+      if (meMinor !== otherMinor && !(await sharesProject(userId, otherId))) {
+        return Response.json(
+          { error: "To protect people under 18, you can message them once you are on the same project team." },
+          { status: 403 },
+        );
+      }
     }
 
     const thread = await getOrCreateThread(userId, otherId);

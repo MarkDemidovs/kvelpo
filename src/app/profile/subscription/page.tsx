@@ -5,6 +5,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { SubscriptionSkeleton } from "~/app/_components/Skeleton";
+import CheckoutConfirmDialog from "~/app/_components/CheckoutConfirmDialog";
+import type { CheckoutConfirmation } from "~/app/_components/CheckoutConsents";
+import { useLang, useT } from "~/app/_components/LangProvider";
+import WithdrawContract from "~/app/_components/WithdrawContract";
+import { fill } from "~/lib/i18n";
 import { normalizeMembership, type Membership } from "~/lib/membership";
 import {
   formatPrice,
@@ -70,11 +75,17 @@ function Features({ items }: { items: string[] }) {
   );
 }
 
-const formatDate = (date: Date | null) =>
-  date ? date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) : null;
+
+type PendingPurchase =
+  | { kind: "pro"; cycle: Billing; priceId: string }
+  | { kind: "boost"; project: OwnProject };
 
 function SubscriptionPageContent() {
   const { isSignedIn } = useAuth();
+  const t = useT();
+  const lang = useLang();
+  const formatDate = (date: Date | null) =>
+    date ? date.toLocaleDateString(lang === "lv" ? "lv-LV" : "en-US", { year: "numeric", month: "short", day: "numeric" }) : null;
   const searchParams = useSearchParams();
   const [membership, setMembership] = useState<Membership>("free");
   const [billing, setBilling] = useState<Billing>("monthly");
@@ -89,6 +100,7 @@ function SubscriptionPageContent() {
   const [subscriptionEnd, setSubscriptionEnd] = useState<Date | null>(null);
   const [boostPickerOpen, setBoostPickerOpen] = useState(false);
   const [ownProjects, setOwnProjects] = useState<OwnProject[] | null>(null);
+  const [pending, setPending] = useState<PendingPurchase | null>(null);
 
   // Current cycle, inferred from the length of the current billing period.
   const currentCycle: Billing | null = useMemo(() => {
@@ -164,7 +176,7 @@ function SubscriptionPageContent() {
 
       if (!res.ok) {
         if (res.status === 401) {
-          throw new Error("Please sign in to upgrade your plan.");
+          throw new Error(t("errSignIn"));
         }
         const text = await res.text();
         let message = text;
@@ -199,10 +211,26 @@ function SubscriptionPageContent() {
   const startProCheckout = (cycle: Billing) => {
     const priceId = cycle === "yearly" ? PRICE_PRO_YEARLY : PRICE_PRO_MONTHLY;
     if (!priceId) {
-      setError("This plan is not available for checkout yet.");
+      setError(t("errNotAvailable"));
       return;
     }
-    void postCheckout({ priceId });
+    // Someone already on Pro just switches billing period (no new contract), so
+    // no confirmation is needed. A new subscription opens the confirmation first.
+    if (isPro) {
+      void postCheckout({ priceId });
+      return;
+    }
+    setError(null);
+    setPending({ kind: "pro", cycle, priceId });
+  };
+
+  const confirmPurchase = (confirmation: CheckoutConfirmation) => {
+    if (!pending) return;
+    if (pending.kind === "pro") {
+      void postCheckout({ priceId: pending.priceId, confirm: confirmation });
+    } else {
+      void postCheckout({ type: "boost", projectId: pending.project.id, confirm: confirmation });
+    }
   };
 
   const openBoostPicker = async () => {
@@ -214,7 +242,7 @@ function SubscriptionPageContent() {
       setOwnProjects(Array.isArray(data) ? data : []);
     } catch {
       setOwnProjects([]);
-      setError("Couldn't load your projects. Please try again.");
+      setError(t("errProjects"));
     }
   };
 
@@ -247,8 +275,8 @@ function SubscriptionPageContent() {
     return (
       <div className="mx-auto max-w-4xl px-4 py-8">
         <div className="card-raised p-10 text-center">
-          <h1 className="text-2xl font-semibold text-fg mb-4">Sign in to manage your membership</h1>
-          <p className="text-fg-secondary">You need to be signed in to view your plan.</p>
+          <h1 className="text-2xl font-semibold text-fg mb-4">{t("memSignInTitle")}</h1>
+          <p className="text-fg-secondary">{t("memSignInBody")}</p>
         </div>
       </div>
     );
@@ -261,7 +289,7 @@ function SubscriptionPageContent() {
   const isPro = membership === "pro";
   const proPrice = billing === "yearly" ? PRICING.proYearly : PRICING.proMonthly;
   const proSelectedIsCurrent = isPro && currentCycle === billing;
-  const periodWord = billing === "yearly" ? "year" : "month";
+  const periodWord = billing === "yearly" ? t("periodYear") : t("periodMonth");
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 pt-20">
@@ -270,17 +298,15 @@ function SubscriptionPageContent() {
           <line x1="19" y1="12" x2="5" y2="12" strokeLinecap="round" />
           <polyline points="12 19 5 12 12 5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        Settings
+        {t("memBack")}
       </Link>
 
       <section className="text-center">
-        <p className="label-eyebrow justify-center">Membership</p>
-        <h1 className="mt-3 text-4xl font-bold tracking-tight text-fg">Choose your plan</h1>
-        <p className="mx-auto mt-3 max-w-xl text-[15px] text-fg-secondary">
-          Free gets you started. Pro and Boost help the right people find your projects faster.
-        </p>
+        <p className="label-eyebrow justify-center">{t("memEyebrow")}</p>
+        <h1 className="mt-3 text-4xl font-bold tracking-tight text-fg">{t("memTitle")}</h1>
+        <p className="mx-auto mt-3 max-w-xl text-[15px] text-fg-secondary">{t("memSub")}</p>
 
-        <div role="radiogroup" aria-label="Billing period" className="mt-6 inline-flex rounded-full bg-dark-tertiary p-1">
+        <div role="radiogroup" aria-label={t("billingPeriod")} className="mt-6 inline-flex rounded-full bg-dark-tertiary p-1">
           {(["monthly", "yearly"] as const).map((option) => (
             <button
               key={option}
@@ -292,10 +318,10 @@ function SubscriptionPageContent() {
                 billing === option ? "bg-dark-primary text-fg shadow-sm" : "text-fg-secondary hover:text-fg"
               }`}
             >
-              {option === "monthly" ? "Monthly" : "Yearly"}
+              {option === "monthly" ? t("billingMonthly") : t("billingYearly")}
               {option === "yearly" ? (
                 <span className="rounded-full bg-success-bg px-2 py-0.5 text-[11px] font-semibold text-success">
-                  Save {PRO_YEARLY_SAVINGS_PERCENT}%
+                  {fill(t("save"), { pct: PRO_YEARLY_SAVINGS_PERCENT })}
                 </span>
               ) : null}
             </button>
@@ -310,7 +336,7 @@ function SubscriptionPageContent() {
               disabled={portalLoading}
               className="btn-secondary !px-5 !py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {portalLoading ? "Opening..." : "Manage billing"}
+              {portalLoading ? t("opening") : t("manageBilling")}
             </button>
           </div>
         ) : null}
@@ -319,56 +345,56 @@ function SubscriptionPageContent() {
       {sessionStatus ? (
         <div className="rounded-2xl bg-success-bg p-5 text-fg">
           <p className="text-sm font-semibold">
-            {boostApplied ? "Your project is boosted" : "Checkout completed"}
+            {boostApplied ? t("boostedTitle") : t("checkoutDone")}
           </p>
           <p className="mt-2 text-sm text-fg-secondary">
             {boostApplied
-              ? `It now sits at the top of Explore for ${PRICING.boostDays} days with a Featured label.`
-              : "Your Stripe checkout was processed successfully."}
+              ? fill(t("boostedBody"), { days: PRICING.boostDays })
+              : t("checkoutOk")}
           </p>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             <div>
-              <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">Payment status</p>
-              <p className="mt-1 font-medium">{sessionStatus.payment_status ?? "unknown"}</p>
+              <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">{t("paymentStatus")}</p>
+              <p className="mt-1 font-medium">{sessionStatus.payment_status ?? t("unknown")}</p>
             </div>
             {!boostApplied ? (
               <div>
-                <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">Subscription status</p>
-                <p className="mt-1 font-medium">{sessionStatus.subscription?.status ?? "pending"}</p>
+                <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">{t("subscriptionStatus")}</p>
+                <p className="mt-1 font-medium">{sessionStatus.subscription?.status ?? t("pending")}</p>
               </div>
             ) : null}
             <div>
-              <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">Email</p>
-              <p className="mt-1 font-medium">{sessionStatus.customer_email ?? "unknown"}</p>
+              <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">{t("email")}</p>
+              <p className="mt-1 font-medium">{sessionStatus.customer_email ?? t("unknown")}</p>
             </div>
           </div>
         </div>
       ) : sessionError ? (
         <div className="rounded-2xl bg-danger-bg p-5 text-danger">
-          <p className="font-semibold">Unable to verify checkout session</p>
+          <p className="font-semibold">{t("verifyFailed")}</p>
           <p className="mt-2 text-sm">{sessionError}</p>
         </div>
       ) : null}
 
       {isPro && (subscriptionStart ?? subscriptionEnd) ? (
         <div className="rounded-2xl border border-dark-subtle bg-dark-card p-5 text-fg">
-          <p className="text-sm font-semibold">Your Pro subscription</p>
+          <p className="text-sm font-semibold">{t("yourPro")}</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             {subscriptionStart ? (
               <div>
-                <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">Started</p>
+                <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">{t("started")}</p>
                 <p className="mt-1 font-medium">{formatDate(subscriptionStart)}</p>
               </div>
             ) : null}
             {subscriptionEnd ? (
               <div>
-                <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">Renews</p>
+                <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">{t("renews")}</p>
                 <p className="mt-1 font-medium">{formatDate(subscriptionEnd)}</p>
               </div>
             ) : null}
             {daysUntilRenewal !== null ? (
               <div>
-                <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">Days left</p>
+                <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">{t("daysLeft")}</p>
                 <p className="mt-1 text-lg font-medium">{daysUntilRenewal}</p>
               </div>
             ) : null}
@@ -376,7 +402,9 @@ function SubscriptionPageContent() {
         </div>
       ) : null}
 
-      {error ? <div className="rounded-2xl bg-danger-bg p-4 text-sm text-danger">{error}</div> : null}
+      {isPro ? <WithdrawContract /> : null}
+
+      {error && !pending ? <div className="rounded-2xl bg-danger-bg p-4 text-sm text-danger">{error}</div> : null}
 
       <section className="grid items-stretch gap-5 md:grid-cols-3">
         {/* Free */}
@@ -384,16 +412,16 @@ function SubscriptionPageContent() {
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-fg">Free</h2>
             {!isPro ? (
-              <span className="rounded-full bg-success-bg px-3 py-1 text-[11px] font-semibold text-success">Your plan</span>
+              <span className="rounded-full bg-success-bg px-3 py-1 text-[11px] font-semibold text-success">{t("yourPlan")}</span>
             ) : null}
           </div>
           <div>
             <p className="text-[40px] font-bold leading-none text-fg">
-              {PRICING.currencySymbol}0 <span className="text-sm font-normal text-fg-secondary">per {periodWord}</span>
+              {PRICING.currencySymbol}0 <span className="text-sm font-normal text-fg-secondary">{periodWord}</span>
             </p>
-            <p className="mt-2 text-xs text-dark-muted">Free forever</p>
+            <p className="mt-2 text-xs text-dark-muted">{t("freeForever")}</p>
           </div>
-          <p className="text-sm text-fg-secondary">Everything you need to start your first projects.</p>
+          <p className="text-sm text-fg-secondary">{t("freeBlurb")}</p>
           {isPro ? (
             <button
               type="button"
@@ -401,21 +429,21 @@ function SubscriptionPageContent() {
               disabled={portalLoading}
               className="btn-secondary w-full disabled:opacity-50"
             >
-              Switch to Free
+              {t("switchToFree")}
             </button>
           ) : (
             <button type="button" disabled className="btn-secondary w-full cursor-default opacity-70">
-              Current plan
+              {t("currentPlan")}
             </button>
           )}
           <div className="h-px bg-dark-subtle" />
           <Features
             items={[
-              `${PRICING.freeProjects} active projects`,
-              "Apply to any project",
-              "Public profile",
-              "See how many people viewed your project",
-              "Basic support",
+              fill(t("freeF1"), { n: PRICING.freeProjects }),
+              t("freeF2"),
+              t("freeF3"),
+              t("freeF4"),
+              t("freeF5"),
             ]}
           />
         </div>
@@ -424,19 +452,19 @@ function SubscriptionPageContent() {
         <div className="relative flex flex-col gap-5 rounded-2xl border-2 border-[var(--btn-primary-bg)] bg-dark-card p-6 shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-fg">Pro</h2>
-            <span className="rounded-full bg-accent-blue/12 px-3 py-1 text-[11px] font-semibold text-accent-blue">Recommended</span>
+            <span className="rounded-full bg-accent-blue/12 px-3 py-1 text-[11px] font-semibold text-accent-blue">{t("recommended")}</span>
           </div>
           <div>
             <p className="text-[40px] font-bold leading-none text-fg">
-              {formatPrice(proPrice)} <span className="text-sm font-normal text-fg-secondary">per {periodWord}</span>
+              {formatPrice(proPrice)} <span className="text-sm font-normal text-fg-secondary">{periodWord}</span>
             </p>
             <p className="mt-2 text-xs font-medium text-success">
               {billing === "yearly"
-                ? `That's ${formatPrice(PRO_YEARLY_PER_MONTH)} a month. You save ${formatPrice(PRO_YEARLY_SAVINGS)}.`
-                : `or ${formatPrice(PRICING.proYearly)} per year, which is ${formatPrice(PRO_YEARLY_PER_MONTH)} a month`}
+                ? fill(t("proYearlyNote"), { perMonth: formatPrice(PRO_YEARLY_PER_MONTH), saving: formatPrice(PRO_YEARLY_SAVINGS) })
+                : fill(t("proMonthlyNote"), { yearly: formatPrice(PRICING.proYearly), perMonth: formatPrice(PRO_YEARLY_PER_MONTH) })}
             </p>
           </div>
-          <p className="text-sm text-fg-secondary">For people who want the right teammates to find them faster.</p>
+          <p className="text-sm text-fg-secondary">{t("proBlurb")}</p>
           <button
             type="button"
             onClick={() => startProCheckout(billing)}
@@ -448,21 +476,14 @@ function SubscriptionPageContent() {
             }
           >
             {proSelectedIsCurrent
-              ? "Your current plan"
+              ? t("yourCurrentPlan")
               : isPro
-                ? `Switch to ${billing} billing`
-                : "Upgrade to Pro"}
+                ? t(billing === "yearly" ? "billingSwitchYearly" : "billingSwitchMonthly")
+                : t("upgradePro")}
           </button>
           <div className="h-px bg-dark-subtle" />
           <Features
-            items={[
-              "Everything in Free",
-              "Unlimited projects",
-              "See who viewed your projects",
-              "Featured placement in Explore",
-              "Verified badge on your profile",
-              "Priority support",
-            ]}
+            items={[t("proF1"), t("proF2"), t("proF3"), t("proF4"), t("proF5"), t("proF6")]}
           />
         </div>
 
@@ -475,30 +496,30 @@ function SubscriptionPageContent() {
               </svg>
               Boost
             </h2>
-            <span className="rounded-full bg-dark-tertiary px-3 py-1 text-[11px] font-semibold text-fg-secondary">One time</span>
+            <span className="rounded-full bg-dark-tertiary px-3 py-1 text-[11px] font-semibold text-fg-secondary">{t("oneTime")}</span>
           </div>
           <div>
             <p className="text-[40px] font-bold leading-none text-fg">
-              {formatPrice(PRICING.boost)} <span className="text-sm font-normal text-fg-secondary">per project</span>
+              {formatPrice(PRICING.boost)} <span className="text-sm font-normal text-fg-secondary">{t("perProject")}</span>
             </p>
-            <p className="mt-2 text-xs text-dark-muted">One time payment, no subscription</p>
+            <p className="mt-2 text-xs text-dark-muted">{t("boostPriceNote")}</p>
           </div>
-          <p className="text-sm text-fg-secondary">Push one project to the top of Explore for {PRICING.boostDays} days.</p>
+          <p className="text-sm text-fg-secondary">{fill(t("boostBlurb"), { days: PRICING.boostDays })}</p>
           <button
             type="button"
             onClick={() => void openBoostPicker()}
             disabled={!BOOST_AVAILABLE || loading}
             className="btn-secondary w-full disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {BOOST_AVAILABLE ? "Boost a project" : "Coming soon"}
+            {BOOST_AVAILABLE ? t("boostBtn") : t("comingSoon")}
           </button>
           <div className="h-px bg-dark-subtle" />
           <Features
             items={[
-              `Top of Explore and search for ${PRICING.boostDays} days`,
-              "“Featured” label on your project",
-              "Works on Free and Pro",
-              "See the extra views in Insights",
+              fill(t("boostF1"), { days: PRICING.boostDays }),
+              t("boostF2"),
+              t("boostF3"),
+              t("boostF4"),
             ]}
           />
         </div>
@@ -508,26 +529,25 @@ function SubscriptionPageContent() {
         <section className="card-raised !transform-none p-6">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold text-fg">Which project should we boost?</h2>
+              <h2 className="text-lg font-semibold text-fg">{t("pickerTitle")}</h2>
               <p className="mt-1 text-sm text-fg-secondary">
-                {formatPrice(PRICING.boost)} one time. It goes to the top of Explore for {PRICING.boostDays} days. Boosting a project that is already boosted adds another {PRICING.boostDays} days.
+                {fill(t("pickerBody"), { price: formatPrice(PRICING.boost), days: PRICING.boostDays })}
               </p>
             </div>
             <button type="button" onClick={() => setBoostPickerOpen(false)} className="text-sm font-semibold text-fg-secondary hover:text-fg">
-              Close
+              {t("close")}
             </button>
           </div>
 
           <div className="mt-4 space-y-2">
             {ownProjects === null ? (
-              <p className="text-sm text-fg-secondary">Loading your projects...</p>
+              <p className="text-sm text-fg-secondary">{t("pickerLoading")}</p>
             ) : ownProjects.length === 0 ? (
               <p className="text-sm text-fg-secondary">
-                You don&apos;t have any projects yet.{" "}
+                {t("pickerNone")}{" "}
                 <Link href="/?create=true" className="font-semibold text-accent-blue hover:underline">
-                  Post your idea
-                </Link>{" "}
-                first.
+                  {t("pickerPost")}
+                </Link>
               </p>
             ) : (
               ownProjects.map((project) => (
@@ -539,19 +559,22 @@ function SubscriptionPageContent() {
                     <p className="truncate text-sm font-semibold text-fg">{project.name}</p>
                     <p className="text-xs text-dark-muted">
                       {!project.isPublic
-                        ? "Private projects can't be boosted"
+                        ? t("pickerPrivate")
                         : project.featured && project.boostedUntil
-                          ? `Boosted until ${formatDate(new Date(project.boostedUntil))}`
-                          : "Not boosted"}
+                          ? fill(t("pickerBoostedUntil"), { date: formatDate(new Date(project.boostedUntil)) ?? "" })
+                          : t("pickerNotBoosted")}
                     </p>
                   </div>
                   <button
                     type="button"
                     disabled={!project.isPublic || loading}
-                    onClick={() => void postCheckout({ type: "boost", projectId: project.id })}
+                    onClick={() => {
+                      setError(null);
+                      setPending({ kind: "boost", project });
+                    }}
                     className="btn-primary !px-4 !py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    Boost
+                    {t("boostShort")}
                   </button>
                 </div>
               ))
@@ -563,9 +586,9 @@ function SubscriptionPageContent() {
       <section className="rounded-2xl bg-dark-secondary p-6">
         <div className="grid gap-6 sm:grid-cols-3">
           {[
-            { title: "Get seen faster", body: "Pro and Boost put your projects in front of more people." },
-            { title: "Know who's interested", body: "Pro shows who viewed your project, so you can reach out first." },
-            { title: "Secure payments", body: "Checkout is handled by Stripe. Your card details are never stored on Kvelpo." },
+            { title: t("info1Title"), body: t("info1Body") },
+            { title: t("info2Title"), body: t("info2Body") },
+            { title: t("info3Title"), body: t("info3Body") },
           ].map((item) => (
             <div key={item.title}>
               <p className="text-sm font-semibold text-fg">{item.title}</p>
@@ -573,7 +596,45 @@ function SubscriptionPageContent() {
             </div>
           ))}
         </div>
+        <p className="mt-6 text-xs leading-relaxed text-dark-muted">{t("priceTerms")}</p>
+        <p className="mt-2 text-xs leading-relaxed text-dark-muted">{t("proPriorityNote")}</p>
+        <p className="mt-2 text-xs">
+          <Link href={lang === "lv" ? "/lv/withdrawal" : "/withdrawal"} className="text-accent-blue hover:underline">
+            {t("wdTitle")}
+          </Link>
+        </p>
       </section>
+
+      {pending ? (
+        <CheckoutConfirmDialog
+          kind={pending.kind}
+          title={
+            pending.kind === "pro"
+              ? t("coTitlePro")
+              : fill(t("coTitleBoost"), { name: pending.project.name })
+          }
+          priceLine={
+            pending.kind === "pro"
+              ? fill(t("coPricePro"), {
+                  price: formatPrice(pending.cycle === "yearly" ? PRICING.proYearly : PRICING.proMonthly),
+                  period: pending.cycle === "yearly" ? t("periodYear") : t("periodMonth"),
+                })
+              : fill(t("coPriceBoost"), { price: formatPrice(PRICING.boost) })
+          }
+          detailLines={
+            pending.kind === "pro"
+              ? [
+                  fill(t("coRenewal"), { period: pending.cycle === "yearly" ? t("coRenewalYear") : t("coRenewalMonth") }),
+                  t("coWithdrawalPro"),
+                ]
+              : [fill(t("coBoostNote"), { days: PRICING.boostDays })]
+          }
+          busy={loading}
+          error={error}
+          onConfirm={confirmPurchase}
+          onClose={() => setPending(null)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -581,7 +642,7 @@ function SubscriptionPageContent() {
 export default function SubscriptionPage() {
   return (
     <main className="bg-dark-primary">
-      <Suspense fallback={<div className="p-10 text-center text-fg">Loading membership...</div>}>
+      <Suspense fallback={<div className="p-10 text-center text-fg">…</div>}>
         <SubscriptionPageContent />
       </Suspense>
     </main>

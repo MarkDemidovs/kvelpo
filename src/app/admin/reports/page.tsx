@@ -33,7 +33,7 @@ export default async function AdminReportsPage() {
   const projectIds = [...new Set(all.filter((r) => r.targetType === "project").map((r) => Number(r.targetId)))].filter(Number.isInteger);
   const userIds = [
     ...new Set([
-      ...all.map((r) => r.reporterClerkUserId),
+      ...all.map((r) => r.reporterClerkUserId).filter((id): id is string => id !== null),
       ...all.filter((r) => r.targetType === "profile").map((r) => r.targetId),
     ]),
   ];
@@ -85,9 +85,13 @@ export default async function AdminReportsPage() {
             {report.details ? <p className="whitespace-pre-line text-sm text-fg-secondary">{report.details}</p> : null}
             <p className="text-xs text-dark-muted">
               Reported by{" "}
-              <Link href={`/profile/${encodeURIComponent(report.reporterClerkUserId)}`} target="_blank" className="hover:text-accent-blue">
-                {userLabel(report.reporterClerkUserId)}
-              </Link>{" "}
+              {report.reporterClerkUserId ? (
+                <Link href={`/profile/${encodeURIComponent(report.reporterClerkUserId)}`} target="_blank" className="hover:text-accent-blue">
+                  {userLabel(report.reporterClerkUserId)}
+                </Link>
+              ) : (
+                <span>someone who wasn&apos;t signed in{report.reporterEmail ? ` (${report.reporterEmail})` : ""}</span>
+              )}{" "}
               on {report.createdAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Riga" })}
               {report.resolvedAt
                 ? ` · resolved ${report.resolvedAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Riga" })}`

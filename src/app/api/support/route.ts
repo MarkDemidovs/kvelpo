@@ -1,20 +1,11 @@
 import { auth } from "@clerk/nextjs/server";
-import { createHash } from "node:crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { db } from "~/server/db";
 import { supportMessages } from "~/server/db/schema";
 import { isSupportTopic, isValidEmail, MAX_SUPPORT_MESSAGE } from "~/lib/support";
+import { hashIp } from "~/server/ip";
 
 const MAX_MESSAGES_PER_DAY = 5;
-
-/** Salted hash of the caller's IP, only for rate limiting signed-out senders. */
-function hashIp(req: Request): string | null {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? req.headers.get("x-real-ip");
-  if (!ip) return null;
-  return createHash("sha256")
-    .update(`${process.env.CLERK_SECRET_KEY ?? "kvelpo"}:${ip}`)
-    .digest("hex");
-}
 
 export async function POST(req: Request) {
   const { userId } = await auth();

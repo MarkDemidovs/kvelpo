@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { COMPANY } from "~/lib/company";
 import { SUPPORT_EMAILS } from "~/lib/support";
 import SupportForm from "./SupportForm";
 
@@ -39,6 +41,32 @@ export default function SupportPage() {
         <a href={mailto} className="btn-secondary mt-4 inline-flex !px-4 !py-2 text-sm">
           Email us both
         </a>
+      </div>
+
+      <div className="card-raised mt-6 p-6" id="contact-points">
+        <p className="text-sm font-medium text-fg">Contact points</p>
+        <ul className="mt-2 space-y-2 text-sm text-fg-secondary">
+          <li>
+            <strong className="text-fg">For users:</strong> this page and the contact form above.
+          </li>
+          <li>
+            <strong className="text-fg">For authorities</strong> (including under the EU Digital Services Act):{" "}
+            <a href={`mailto:${COMPANY.legalEmail}`} className="text-accent-blue hover:underline">{COMPANY.legalEmail}</a>
+          </li>
+          <li>
+            <strong className="text-fg">Languages:</strong> Latvian and English.
+          </li>
+          <li>
+            <strong className="text-fg">Report illegal content:</strong> use the Report button on a project or profile (you don&apos;t need an account), or write to{" "}
+            <a href={`mailto:${COMPANY.legalEmail}`} className="text-accent-blue hover:underline">{COMPANY.legalEmail}</a> about anything else, such as a message.
+          </li>
+          <li>
+            <strong className="text-fg">Appeal a decision:</strong> see <Link href="/terms#moderation" className="text-accent-blue hover:underline">how appeals work</Link>.
+          </li>
+          <li>
+            <strong className="text-fg">Withdraw from a purchase:</strong> see <Link href="/withdrawal" className="text-accent-blue hover:underline">your right of withdrawal</Link>.
+          </li>
+        </ul>
       </div>
     </main>
   );

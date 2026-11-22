@@ -12,7 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: siteUrl, changeFrequency: "daily", priority: 1 },
     { url: `${siteUrl}/projects`, changeFrequency: "daily", priority: 0.9 },
     { url: `${siteUrl}/support`, changeFrequency: "yearly", priority: 0.3 },
-    ...["/privacy", "/terms", "/cookies", "/data-retention", "/consent"].map((path) => ({
+    ...["/privacy", "/terms", "/cookies", "/data-retention", "/consent", "/withdrawal", "/lv/privacy", "/lv/terms", "/lv/cookies", "/lv/withdrawal"].map((path) => ({
       url: `${siteUrl}${path}`,
       changeFrequency: "yearly" as const,
       priority: 0.2,

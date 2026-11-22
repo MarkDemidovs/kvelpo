@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "~/server/db";
 import { boostPurchases, projects } from "~/server/db/schema";
 import { BOOST_OPTIONS, isBoostDays } from "~/lib/pricing";
+import { sendPurchaseConfirmation } from "~/server/emails";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -40,7 +41,7 @@ export async function applyBoostFromSession(session: Stripe.Checkout.Session): P
   const requestedDays = Number(session.metadata.days);
   const days = isBoostDays(requestedDays) ? requestedDays : BOOST_OPTIONS[0].days;
 
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const [project] = await tx
       .select({ id: projects.id, clerkUserId: projects.clerkUserId, boostedUntil: projects.boostedUntil })
       .from(projects)
@@ -76,4 +77,32 @@ export async function applyBoostFromSession(session: Stripe.Checkout.Session): P
     await tx.update(projects).set({ boostedUntil }).where(eq(projects.id, projectId));
     return { applied: true, projectId, boostedUntil } as const;
   });
+
+  // Only the first call for a session applies the Boost, so only that call sends the confirmation.
+  if (result.applied) {
+    await sendBoostConfirmation(session, days, result.boostedUntil);
+  }
+  return result;
+}
+
+async function sendBoostConfirmation(session: Stripe.Checkout.Session, days: number, endsOn: Date): Promise<void> {
+  const to = session.customer_details?.email ?? session.customer_email;
+  if (!to) return;
+  try {
+    const project = await db
+      .select({ name: projects.name })
+      .from(projects)
+      .where(eq(projects.id, Number(session.metadata?.projectId)))
+      .then((rows) => rows[0]);
+    await sendPurchaseConfirmation(to, session.metadata?.lang === "lv" ? "lv" : "en", {
+      kind: "boost",
+      days,
+      projectName: project?.name ?? "",
+      amountTotal: session.amount_total,
+      currency: session.currency,
+      endsOn,
+    });
+  } catch (error) {
+    console.error("Failed to send Boost confirmation:", error);
+  }
 }

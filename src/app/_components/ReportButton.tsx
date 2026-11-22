@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuth, useClerk } from "@clerk/nextjs";
+import { useAuth } from "@clerk/nextjs";
 import { useState, type FormEvent } from "react";
 import { MAX_REPORT_DETAILS, REPORT_REASONS, type ReportReason, type ReportTargetType } from "~/lib/reports";
 
@@ -12,27 +12,25 @@ interface ReportButtonProps {
 }
 
 export default function ReportButton({ targetType, targetId, targetLabel }: ReportButtonProps) {
-  const { isLoaded, isSignedIn } = useAuth();
-  const { openSignIn } = useClerk();
+  const { isSignedIn } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [reason, setReason] = useState<ReportReason | "">("");
   const [details, setDetails] = useState("");
+  const [email, setEmail] = useState("");
+  const [website, setWebsite] = useState(""); // honeypot, hidden from people
+  const [emailed, setEmailed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
-  const open = () => {
-    if (isLoaded && !isSignedIn) {
-      openSignIn({ forceRedirectUrl: window.location.href });
-      return;
-    }
-    setIsOpen(true);
-  };
+  // Anyone can report, signed in or not.
+  const open = () => setIsOpen(true);
 
   const close = () => {
     setIsOpen(false);
     setReason("");
     setDetails("");
+    setEmail("");
     setError(null);
   };
 
@@ -48,12 +46,13 @@ export default function ReportButton({ targetType, targetId, targetLabel }: Repo
       const res = await fetch("/api/reports", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetType, targetId, reason, details }),
+        body: JSON.stringify({ targetType, targetId, reason, details, email, website }),
       });
+      const result = (await res.json().catch(() => null)) as { error?: string; emailed?: boolean } | null;
       if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error ?? "Couldn't send the report. Please try again.");
+        throw new Error(result?.error ?? "Couldn't send the report. Please try again.");
       }
+      setEmailed(Boolean(result?.emailed));
       setSubmitted(true);
       close();
     } catch (err) {
@@ -68,7 +67,10 @@ export default function ReportButton({ targetType, targetId, targetLabel }: Repo
   return (
     <>
       {submitted ? (
-        <span className="text-xs text-dark-muted">Thanks, we&apos;ll review this {noun}.</span>
+        <span className="text-xs text-dark-muted" role="status">
+          Thanks, we received your report and will review this {noun}.
+          {isSignedIn ? " You'll get a notification when we have." : emailed ? " We emailed you a confirmation." : ""}
+        </span>
       ) : (
         <button
           type="button"
@@ -131,6 +133,32 @@ export default function ReportButton({ targetType, targetId, targetLabel }: Repo
                 className="mt-1.5 block w-full rounded-xl border border-dark-subtle bg-dark-tertiary px-3.5 py-2.5 text-sm text-fg placeholder-dark-muted focus:border-accent-blue focus:outline-none focus:ring-1 focus:ring-accent-blue"
               />
             </label>
+
+            {!isSignedIn ? (
+              <label className="block">
+                <span className="text-sm font-medium text-fg-secondary">Your email (optional)</span>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  maxLength={320}
+                  autoComplete="email"
+                  className="mt-1.5 block w-full rounded-xl border border-dark-subtle bg-dark-tertiary px-3.5 py-2.5 text-sm text-fg placeholder-dark-muted focus:border-accent-blue focus:outline-none focus:ring-1 focus:ring-accent-blue"
+                />
+                <span className="mt-1 block text-xs text-dark-muted">Only used to confirm we got your report and to tell you when we&apos;ve reviewed it. We delete it then.</span>
+              </label>
+            ) : null}
+
+            <input
+              type="text"
+              name="website"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="absolute left-[-9999px] h-0 w-0 opacity-0"
+            />
 
             {error ? <p className="text-sm text-danger">{error}</p> : null}
 
