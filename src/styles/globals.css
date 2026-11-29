@@ -286,13 +286,23 @@ textarea::placeholder {
 .animate-pulse-soft { animation: pulse-soft 2.4s ease-in-out infinite; }
 .animate-rise { transform-origin: bottom; animation: rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
+/* Home hero: four rows of skills drifting at different speeds, alternating direction */
+.hero-drift-0 { animation: marquee 90s linear infinite; }
+.hero-drift-1 { animation: marquee 108s linear infinite reverse; }
+.hero-drift-2 { animation: marquee 126s linear infinite; }
+.hero-drift-3 { animation: marquee 144s linear infinite reverse; }
+
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee,
   .animate-marquee-reverse,
   .animate-line-flow,
   .animate-float-soft,
   .animate-pulse-soft,
-  .animate-rise {
+  .animate-rise,
+  .hero-drift-0,
+  .hero-drift-1,
+  .hero-drift-2,
+  .hero-drift-3 {
     animation: none;
   }
 }

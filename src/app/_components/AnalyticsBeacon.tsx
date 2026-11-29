@@ -13,7 +13,8 @@ export default function AnalyticsBeacon() {
   const firstPage = useRef(true);
 
   useEffect(() => {
-    if (pathname.startsWith("/admin")) return;
+    // Local dev points at the live database, so it must not add to the real counts.
+    if (process.env.NODE_ENV !== "production" || pathname.startsWith("/admin")) return;
     // Only the first page of a visit has an outside referrer; later ones are in-app navigation.
     const referrer = firstPage.current ? document.referrer : "";
     firstPage.current = false;
