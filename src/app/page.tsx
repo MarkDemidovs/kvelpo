@@ -259,7 +259,7 @@ function HomeFeedContent() {
       <section className="relative overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex select-none flex-col justify-center gap-3 sm:gap-[18px]"
+          className="pointer-events-none absolute inset-0 flex select-none flex-col justify-center gap-3 opacity-70 sm:gap-[18px] sm:opacity-100"
           style={{
             maskImage: 'linear-gradient(90deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.28) 46%, #000 80%)',
             WebkitMaskImage: 'linear-gradient(90deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.28) 46%, #000 80%)',
@@ -276,7 +276,7 @@ function HomeFeedContent() {
                 <span
                   key={`${word}-${index}`}
                   className={`whitespace-nowrap text-[56px] font-extrabold leading-none tracking-[-0.045em] sm:text-[84px] lg:text-[108px] ${
-                    word === row[HERO_HIGHLIGHT[rowIndex]!] ? 'text-accent-blue/[0.09] sm:text-accent-blue/[0.16]' : 'text-fg/[0.035] sm:text-fg/[0.055]'
+                    word === row[HERO_HIGHLIGHT[rowIndex]!] ? 'hero-word-hot' : 'hero-word'
                   }`}
                 >
                   {word}

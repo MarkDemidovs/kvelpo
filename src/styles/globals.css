@@ -41,6 +41,9 @@
   --success-bg: rgba(52, 211, 153, 0.12);
   --warning: #fbbf24;
   --warning-bg: rgba(251, 191, 36, 0.12);
+  /* Drifting words behind the home hero */
+  --hero-word: rgba(250, 250, 250, 0.06);
+  --hero-word-hot: color-mix(in oklab, var(--accent) 22%, transparent);
 }
 
 :root.light {
@@ -69,6 +72,8 @@
   --success-bg: rgba(21, 128, 61, 0.1);
   --warning: #b45309;
   --warning-bg: rgba(180, 83, 9, 0.1);
+  --hero-word: rgba(10, 10, 12, 0.1);
+  --hero-word-hot: color-mix(in oklab, var(--accent) 28%, transparent);
 }
 
 @media (prefers-color-scheme: light) {
@@ -98,6 +103,8 @@
     --success-bg: rgba(21, 128, 61, 0.1);
     --warning: #b45309;
     --warning-bg: rgba(180, 83, 9, 0.1);
+  --hero-word: rgba(10, 10, 12, 0.1);
+  --hero-word-hot: color-mix(in oklab, var(--accent) 28%, transparent);
   }
 }
 
@@ -285,6 +292,9 @@ textarea::placeholder {
 .animate-float-soft { animation: float-soft 6s ease-in-out infinite; }
 .animate-pulse-soft { animation: pulse-soft 2.4s ease-in-out infinite; }
 .animate-rise { transform-origin: bottom; animation: rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+.hero-word { color: var(--hero-word); }
+.hero-word-hot { color: var(--hero-word-hot); }
 
 /* Home hero: four rows of skills drifting at different speeds, alternating direction */
 .hero-drift-0 { animation: marquee 90s linear infinite; }
