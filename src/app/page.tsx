@@ -8,6 +8,7 @@ import Image from 'next/image';
 import CreateProjectModal from './CreateProjectModal';
 import Landing from './_components/landing/Landing';
 import ProBadge from './_components/ProBadge';
+import DriftHero, { HERO_PRIMARY, HERO_SECONDARY } from './_components/DriftHero';
 import { useLang } from './_components/LangProvider';
 import { ProjectCardSkeletonGrid } from './_components/Skeleton';
 import { PROJECT_CATEGORIES, type ProjectCategory } from '~/lib/categories';
@@ -70,15 +71,6 @@ const HOW_IT_WORKS = [
   { title: 'Choose your team', body: 'People apply to the roles you list. You look at their profiles and decide who joins.', icon: 'M16 20v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9.5 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM21 20v-1a4 4 0 00-3-3.9M16 4.1a3.5 3.5 0 010 6.8' },
   { title: 'Build together', body: 'Talk with your whole team in one chat and keep the project moving.', icon: 'M21 12c0 4.4-4 8-9 8a9.9 9.9 0 01-4.3-.9L3 20l1.4-3.7C3.5 15 3 13.6 3 12c0-4.4 4-8 9-8s9 3.6 9 8z' },
 ];
-
-/** Skills that drift behind the home hero; one word per row is tinted blue. */
-const HERO_ROWS = [
-  ['Game Design', 'Branding', 'Backend', 'Illustration', 'Video'],
-  ['UX Research', 'Sound', 'Photography', 'Frontend', 'Pitch Decks'],
-  ['Mobile Apps', 'Copywriting', 'Data', 'Community', 'Animation'],
-  ['Marketing', 'UI Design', '3D Art', 'Hardware', 'Music'],
-];
-const HERO_HIGHLIGHT = [0, 1, 1, 2];
 
 function HomeFeedContent() {
   const lang = useLang();
@@ -255,55 +247,19 @@ function HomeFeedContent() {
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-dark-primary pt-14 text-fg">
-      {/* Hero: skills drift slowly behind the headline */}
-      <section className="relative overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex select-none flex-col justify-center gap-3 opacity-70 sm:gap-[18px] sm:opacity-100"
-          style={{
-            maskImage: 'linear-gradient(90deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.28) 46%, #000 80%)',
-            WebkitMaskImage: 'linear-gradient(90deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.28) 46%, #000 80%)',
-          }}
-        >
-          {HERO_ROWS.map((row, rowIndex) => (
-            <div
-              key={rowIndex}
-              className={`hero-drift-${rowIndex} flex w-max gap-10 pr-10 sm:gap-16 sm:pr-16`}
-              style={{ marginLeft: `${-rowIndex * 140}px` }}
-            >
-              {/* Two copies so the -50% loop is seamless. */}
-              {[...row, ...row].map((word, index) => (
-                <span
-                  key={`${word}-${index}`}
-                  className={`whitespace-nowrap text-[56px] font-extrabold leading-none tracking-[-0.045em] sm:text-[84px] lg:text-[108px] ${
-                    word === row[HERO_HIGHLIGHT[rowIndex]!] ? 'hero-word-hot' : 'hero-word'
-                  }`}
-                >
-                  {word}
-                </span>
-              ))}
-            </div>
-          ))}
-        </div>
-
-        <div className="relative mx-auto max-w-6xl px-4 pb-14 pt-6 sm:px-6 sm:pb-24 sm:pt-24 lg:px-8 lg:pt-32">
-          {firstName ? <p className="text-[15px] text-fg-secondary sm:text-[17px]">Welcome back, {firstName}</p> : null}
-          <h1 className="mt-4 max-w-4xl text-[44px] font-extrabold leading-[1.05] tracking-[-0.04em] text-fg sm:text-[64px] lg:text-[76px]">
-            Find people to build with.
-          </h1>
-          <p className="mt-6 max-w-[580px] text-[17px] leading-relaxed text-fg-secondary sm:text-[20px] sm:leading-8">
-            Share your project idea and choose who joins your team, or apply to help with someone else&apos;s. Free for everyone.
-          </p>
-          <div className="mt-9 flex flex-wrap gap-3.5">
-            <button type="button" onClick={() => setIsModalOpen(true)} className="btn-primary sm:!h-14 sm:!px-7 sm:text-[17px]">
+      <DriftHero
+        greeting={firstName ? `Welcome back, ${firstName}` : null}
+        actions={
+          <>
+            <button type="button" onClick={() => setIsModalOpen(true)} className={HERO_PRIMARY}>
               Post a project
             </button>
-            <a href="#explore" className="btn-secondary bg-dark-primary sm:!h-14 sm:!px-7 sm:text-[17px]">
+            <a href="#explore" className={HERO_SECONDARY}>
               Browse projects
             </a>
-          </div>
-        </div>
-      </section>
+          </>
+        }
+      />
 
       <div className="mx-auto max-w-6xl px-4 pb-20 sm:px-6 lg:px-8">
 
