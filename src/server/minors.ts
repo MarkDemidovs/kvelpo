@@ -22,8 +22,8 @@ export async function sharesProject(first: string, second: string): Promise<bool
   const result = await db.execute<{ shared: number }>(sql`
     select 1 as shared
     from "kvelpo_project" p
-    where (p."clerkUserId" = ${first} or exists (select 1 from "kvelpo_project_member" m where m."projectId" = p.id and m."clerkUserId" = ${first}))
-      and (p."clerkUserId" = ${second} or exists (select 1 from "kvelpo_project_member" m where m."projectId" = p.id and m."clerkUserId" = ${second}))
+    where (p."clerkUserId" = ${first} or exists (select 1 from "kvelpo_project_member" m where m."projectId" = p.id and m."clerkUserId" = ${first} and m."removalKind" is distinct from 'project'))
+      and (p."clerkUserId" = ${second} or exists (select 1 from "kvelpo_project_member" m where m."projectId" = p.id and m."clerkUserId" = ${second} and m."removalKind" is distinct from 'project'))
     limit 1
   `);
   return result.rows.length > 0;

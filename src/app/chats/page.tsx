@@ -6,29 +6,8 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import SignInRequired from '~/app/_components/SignInRequired';
 import { SYSTEM_SENDER_ID } from '~/server/chat';
-
-interface ProjectConversation {
-  id: number;
-  name: string | null;
-}
-
-interface DirectThread {
-  id: number;
-  otherUserId: string;
-  otherName: string;
-  lastMessageAt: string | null;
-  unread: boolean;
-}
-
-/** One row in the list: a project's team chat, or a direct message with one person. */
-interface ChatItem {
-  key: string;
-  kind: 'team' | 'direct';
-  id: number;
-  name: string;
-  unread: boolean;
-  otherUserId?: string;
-}
+import { initialsOf } from '~/lib/chat-settings';
+import { ChatList, useChatItems, type ChatItem } from './ChatList';
 
 /** A message in either kind of chat, normalised for display. */
 interface ChatMessage {
@@ -55,84 +34,36 @@ interface DirectMessageRow {
   createdAt: string;
 }
 
-const initialsOf = (name: string) =>
-  name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
-
 function MessagesContent() {
   const { isLoaded, isSignedIn, userId } = useAuth();
   const searchParams = useSearchParams();
   const requestedDm = Number.parseInt(searchParams.get('dm') ?? '', 10);
-  const [items, setItems] = useState<ChatItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const requestedChat = Number.parseInt(searchParams.get('chat') ?? '', 10);
+  const { items, setItems, loading, error } = useChatItems(requestedDm);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   // Phones show either the list or one chat.
   const [showThread, setShowThread] = useState(false);
-  const [filter, setFilter] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   const selected = items.find((item) => item.key === selectedKey) ?? null;
 
+  // Open the chat named in the address, or the first one on wide screens.
   useEffect(() => {
-    if (!isSignedIn) {
-      setLoading(false);
-      return;
+    if (items.length === 0) return;
+    const wanted = !Number.isNaN(requestedDm) ? `dm-${requestedDm}` : !Number.isNaN(requestedChat) ? `team-${requestedChat}` : null;
+    if (wanted && items.some((item) => item.key === wanted)) {
+      setSelectedKey((current) => current ?? wanted);
+      setShowThread(true);
+    } else if (window.matchMedia('(min-width: 768px)').matches) {
+      setSelectedKey((current) => current ?? items[0]!.key);
     }
-    const controller = new AbortController();
-
-    const load = async () => {
-      try {
-        const dmUrl = Number.isNaN(requestedDm) ? '/api/dm' : `/api/dm?include=${requestedDm}`;
-        const [teamRes, dmRes] = await Promise.all([
-          fetch('/api/conversations', { signal: controller.signal }),
-          fetch(dmUrl, { signal: controller.signal }),
-        ]);
-        if (!teamRes.ok) throw new Error('Failed to load your chats');
-
-        const teams = ((await teamRes.json()) as ProjectConversation[]).map<ChatItem>((conversation) => ({
-          key: `team-${conversation.id}`,
-          kind: 'team',
-          id: conversation.id,
-          name: conversation.name ?? 'Untitled project',
-          unread: false,
-        }));
-        const directs = dmRes.ok
-          ? ((await dmRes.json()) as DirectThread[]).map<ChatItem>((thread) => ({
-              key: `dm-${thread.id}`,
-              kind: 'direct',
-              id: thread.id,
-              name: thread.otherName,
-              unread: thread.unread,
-              otherUserId: thread.otherUserId,
-            }))
-          : [];
-
-        const all = [...directs, ...teams];
-        setItems(all);
-
-        const wanted = !Number.isNaN(requestedDm) ? `dm-${requestedDm}` : null;
-        if (wanted && all.some((item) => item.key === wanted)) {
-          setSelectedKey(wanted);
-          setShowThread(true);
-        } else if (all[0] && window.matchMedia('(min-width: 768px)').matches) {
-          // On wide screens open the first chat straight away.
-          setSelectedKey((current) => current ?? all[0]!.key);
-        }
-      } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') return;
-        setError(err instanceof Error ? err.message : 'Failed to load your chats');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    void load();
-    return () => controller.abort();
-  }, [isSignedIn, requestedDm]);
+    // Only when the list first arrives, not on every unread change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items.length, requestedDm, requestedChat]);
 
   const loadMessages = useCallback(
     async (item: ChatItem, signal?: AbortSignal) => {
@@ -141,6 +72,7 @@ function MessagesContent() {
           const res = await fetch(`/api/messages?projectId=${item.id}`, { signal });
           if (!res.ok) throw new Error(await res.text());
           const data = (await res.json()) as TeamMessage[];
+          setItems((prev) => prev.map((entry) => (entry.key === item.key && entry.unread ? { ...entry, unread: false } : entry)));
           setMessages(
             data.reverse().map((message) => ({
               id: message.id,
@@ -162,7 +94,7 @@ function MessagesContent() {
         if (err instanceof Error && err.name !== 'AbortError') console.error('Failed to load messages:', err);
       }
     },
-    [userId],
+    [userId, setItems],
   );
 
   useEffect(() => {
@@ -217,79 +149,20 @@ function MessagesContent() {
     return <SignInRequired title="Sign in to see your messages" message="Every project you own or join gets a team chat here." />;
   }
 
-  const visible = items.filter((item) => item.name.toLowerCase().includes(filter.trim().toLowerCase()));
-  const participants = new Set(messages.filter((message) => !message.system).map((message) => (message.mine ? 'me' : message.senderName)));
-
   return (
     <main className="bg-dark-primary pt-14 text-fg">
       <div className="mx-auto flex h-[calc(100dvh-3.5rem-4.75rem-env(safe-area-inset-bottom))] max-w-[90rem] md:h-[calc(100dvh-3.5rem)]">
-        {/* Conversation list */}
-        <aside className={`${showThread ? 'hidden' : 'flex'} w-full shrink-0 flex-col border-dark-subtle md:flex md:w-80 md:border-r`}>
-          <div className="px-4 pb-3 pt-6">
-            <h1 className="text-2xl font-bold tracking-tight text-fg">Messages</h1>
-            <div className="relative mt-4">
-              <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dark-muted" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="11" cy="11" r="7" />
-                <path d="M20 20l-3.5-3.5" strokeLinecap="round" />
-              </svg>
-              <input
-                type="search"
-                value={filter}
-                onChange={(event) => setFilter(event.target.value)}
-                placeholder="Search chats"
-                aria-label="Search chats"
-                className="w-full rounded-full bg-dark-tertiary py-2.5 pl-9 pr-3 text-sm text-fg outline-none placeholder:text-dark-muted focus:ring-1 focus:ring-accent-blue"
-              />
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto px-2 pb-4">
-            {loading ? (
-              <div className="space-y-2 px-2 pt-2">
-                {Array.from({ length: 3 }).map((_, index) => (
-                  <div key={index} className="h-14 animate-pulse rounded-xl bg-dark-tertiary" />
-                ))}
-              </div>
-            ) : error ? (
-              <p className="px-3 py-4 text-sm text-danger">{error}</p>
-            ) : visible.length === 0 ? (
-              <p className="px-3 py-4 text-sm text-fg-secondary">{items.length === 0 ? 'No chats yet.' : 'No chats match.'}</p>
-            ) : (
-              visible.map((item) => {
-                const active = item.key === selectedKey;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => {
-                      setSelectedKey(item.key);
-                      setShowThread(true);
-                    }}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition ${active ? 'bg-dark-tertiary' : 'hover:bg-dark-secondary'}`}
-                  >
-                    <span
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center text-[13px] font-semibold ${
-                        item.kind === 'team'
-                          ? 'rounded-lg bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]'
-                          : 'rounded-full bg-accent-blue/12 text-accent-blue'
-                      }`}
-                    >
-                      {initialsOf(item.name)}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-fg">{item.name}</span>
-                      <span className="block text-xs text-dark-muted">{item.kind === 'team' ? 'Team chat' : 'Direct message'}</span>
-                    </span>
-                    {item.unread ? <span className="h-2 w-2 shrink-0 rounded-full bg-accent-blue" aria-label="Unread" /> : null}
-                  </button>
-                );
-              })
-            )}
-            <p className="px-3 pt-4 text-xs leading-relaxed text-dark-muted">
-              Every project gets its own team chat. Direct messages with people show up here too.
-            </p>
-          </div>
-        </aside>
+        <ChatList
+          items={items}
+          loading={loading}
+          error={error}
+          selectedKey={selectedKey}
+          onSelect={(item) => {
+            setSelectedKey(item.key);
+            setShowThread(true);
+          }}
+          className={`${showThread ? 'hidden' : 'flex'} md:flex`}
+        />
 
         {/* Thread */}
         <section className={`${showThread ? 'flex' : 'hidden'} min-w-0 flex-1 flex-col md:flex`}>
@@ -300,19 +173,44 @@ function MessagesContent() {
                   <button type="button" onClick={() => setShowThread(false)} aria-label="Back to chats" className="rounded-full p-1.5 text-fg-secondary hover:bg-dark-tertiary md:hidden">
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true"><path d="M15 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   </button>
-                  <div className="min-w-0">
-                    <p className="truncate text-[15px] font-semibold text-fg">{selected.name}</p>
-                    <p className="text-xs text-dark-muted">
-                      {selected.kind === 'direct'
-                        ? 'Direct message'
-                        : `Team chat${participants.size > 0 ? ` · ${participants.size} member${participants.size === 1 ? '' : 's'}` : ''}`}
-                    </p>
-                  </div>
+                  {selected.kind === 'team' ? (
+                    <Link href={`/chats/${selected.id}/settings`} className="flex min-w-0 items-center gap-3 rounded-xl py-1 pr-2 hover:opacity-80">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--btn-primary-bg)] text-[13px] font-semibold text-[var(--btn-primary-fg)]">
+                        {initialsOf(selected.name)}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[15px] font-semibold text-fg">{selected.name}</span>
+                        <span className="block text-xs text-dark-muted">
+                          Team chat
+                          {selected.memberCount ? ` · ${selected.memberCount} member${selected.memberCount === 1 ? '' : 's'}` : ''}
+                        </span>
+                      </span>
+                    </Link>
+                  ) : (
+                    <div className="min-w-0">
+                      <p className="truncate text-[15px] font-semibold text-fg">{selected.name}</p>
+                      <p className="text-xs text-dark-muted">Direct message</p>
+                    </div>
+                  )}
                 </div>
                 {selected.kind === 'team' ? (
-                  <Link href={`/projects/${selected.id}`} className="btn-secondary !px-4 !py-2 text-[13px]">
-                    View project
-                  </Link>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Link href={`/projects/${selected.id}`} className="btn-secondary hidden !px-4 !py-2 text-[13px] sm:inline-flex">
+                      View project
+                    </Link>
+                    <Link
+                      href={`/chats/${selected.id}/settings`}
+                      aria-label="Chat settings"
+                      title="Chat settings"
+                      className="flex h-11 w-11 items-center justify-center rounded-full text-fg-secondary hover:bg-dark-tertiary hover:text-fg"
+                    >
+                      <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" strokeLinecap="round" aria-hidden="true">
+                        <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+                        <circle cx="16" cy="7" r="2" />
+                        <circle cx="8" cy="17" r="2" />
+                      </svg>
+                    </Link>
+                  </div>
                 ) : (
                   <Link href={`/profile/${encodeURIComponent(selected.otherUserId ?? '')}`} className="btn-secondary !px-4 !py-2 text-[13px]">
                     View profile

@@ -1,8 +1,8 @@
 import { auth } from "@clerk/nextjs/server";
 import { db } from "~/server/db";
-import { applications, messages, notifications, profiles, projectMembers, projectRolesNeeded, projects } from "~/server/db/schema";
+import { applications, chatInvites, messages, notifications, profiles, projectMembers, projectRolesNeeded, projects } from "~/server/db/schema";
 import { SYSTEM_SENDER_ID } from "~/server/chat";
-import { eq, and, gt, sql, TransactionRollbackError } from "drizzle-orm";
+import { eq, and, gt, isNotNull, sql, TransactionRollbackError } from "drizzle-orm";
 
 export async function PATCH(
   request: Request,
@@ -109,8 +109,18 @@ export async function PATCH(
             projectId,
             clerkUserId: application.clerkUserId,
             role: "member",
+            joinedVia: "application",
           });
+        } else {
+          // Someone who left or was removed earlier is back in the chat.
+          await tx
+            .update(projectMembers)
+            .set({ removedAt: null, removalKind: null, joinedVia: "application", joinedAt: new Date() })
+            .where(and(eq(projectMembers.id, existingMember.id), isNotNull(projectMembers.removedAt)));
         }
+        await tx
+          .delete(chatInvites)
+          .where(and(eq(chatInvites.projectId, projectId), eq(chatInvites.clerkUserId, application.clerkUserId)));
 
         const applicantName = await tx
           .select({ fullName: profiles.fullName })

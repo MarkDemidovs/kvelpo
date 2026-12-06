@@ -11,7 +11,7 @@ export default function DataRetentionPage() {
   return (
     <LegalPageShell title="Data Retention Policy">
           <section>
-            <h2 className="text-xl font-semibold text-fg mb-4">Last Updated: November 22, 2026</h2>
+            <h2 className="text-xl font-semibold text-fg mb-4">Last Updated: December 6, 2026</h2>
             <p className="text-sm">
               This Data Retention Policy explains how long kvelpo retains your personal information and the criteria we use for deletion.
             </p>
@@ -53,6 +53,20 @@ export default function DataRetentionPage() {
                 <p className="mb-2"><strong>Retention Period:</strong> Until account deletion, then indefinitely in anonymized form</p>
                 <p><strong>Purpose:</strong> Preserving the other party's conversation or application history</p>
                 <p><strong>Deletion:</strong> Immediately disassociated from your identity when you delete your account. The message or application text remains, but is no longer linked to you</p>
+              </div>
+
+              <div className="p-4 bg-dark-tertiary rounded-lg">
+                <h3 className="font-semibold text-fg mb-2">Team Chat Membership, Invites and Chat Settings</h3>
+                <p className="mb-2"><strong>Retention Period:</strong> While the project exists. Invites and join requests until they are answered or cancelled</p>
+                <p><strong>Purpose:</strong> Knowing who is in each team chat, with what access, and each person&apos;s own notification settings</p>
+                <p><strong>Deletion:</strong> Deleted with the project. When you delete your account, your chat settings and invites are deleted and your membership record is disassociated from your identity</p>
+              </div>
+
+              <div className="p-4 bg-dark-tertiary rounded-lg">
+                <h3 className="font-semibold text-fg mb-2">Online Time</h3>
+                <p className="mb-2"><strong>Retention Period:</strong> Only the latest time you had Messages open, overwritten each time</p>
+                <p><strong>Purpose:</strong> Showing teammates that you are online (never shown when Browse privately is on)</p>
+                <p><strong>Deletion:</strong> Deleted when you delete your account</p>
               </div>
 
               <div className="p-4 bg-dark-tertiary rounded-lg">

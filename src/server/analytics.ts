@@ -23,6 +23,9 @@ export function normalizePath(raw: unknown): string | null {
   const clean = path.length > 1 ? path.replace(/\/+$/, "") : path;
   if (/^\/projects\/[^/]+$/.test(clean)) return "/projects/[id]";
   if (/^\/profile\/(?!subscription$)[^/]+$/.test(clean)) return "/profile/[id]";
+  if (/^\/chats\/[^/]+\/settings$/.test(clean)) return "/chats/[id]/settings";
+  // Invite codes are secrets: never store them.
+  if (/^\/join\/[^/]+$/.test(clean)) return "/join/[code]";
   return clean;
 }
 

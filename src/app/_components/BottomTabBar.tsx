@@ -68,7 +68,7 @@ export default function BottomTabBar() {
     { href: "/projects", label: "Projects", icon: <ProjectsIcon />, match: (p) => p === "/projects" || p.startsWith("/projects/") },
   ];
   const rightTabs: Tab[] = [
-    { href: "/chats", label: "Messages", icon: <MessagesIcon />, match: (p) => p === "/chats" },
+    { href: "/chats", label: "Messages", icon: <MessagesIcon />, match: (p) => p.startsWith("/chats") },
     { href: "/inbox", label: "Inbox", icon: <InboxIcon />, match: (p) => p === "/inbox", badge: unreadCount > 0 },
   ];
 

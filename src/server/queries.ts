@@ -1,9 +1,10 @@
 import "server-only";
 import { db } from "./db";
 import { auth } from "@clerk/nextjs/server";
-import { profiles, projects, applications, projectRolesNeeded, projectMembers, messages, notifications, userConsent, experiences, reports, supportMessages, moderationActions, dmThreads, projectViews, boostPurchases, withdrawals } from "./db/schema";
+import { profiles, projects, applications, projectMembers, messages, notifications, userConsent, experiences, reports, supportMessages, moderationActions, dmThreads, projectViews, boostPurchases, withdrawals, chatPreferences, chatInvites, presence } from "./db/schema";
 import { eq, and, or } from "drizzle-orm";
 import { getStripe } from "./stripe";
+import { getAccess } from "./team";
 
 const DELETED_USER_SENTINEL = "deleted-user";
 
@@ -36,40 +37,10 @@ export async function createProfile() {
 
 /**
  * A user may read/post project chat if they own the project, are an accepted
- * applicant, or are a project member.
+ * applicant, or are a project member, and have not left or been removed.
  */
 export async function canAccessProjectChat(projectId: number, userId: string): Promise<boolean> {
-  const project = await db
-    .select({ clerkUserId: projects.clerkUserId })
-    .from(projects)
-    .where(eq(projects.id, projectId))
-    .then((rows) => rows[0]);
-
-  if (!project) return false;
-  if (project.clerkUserId === userId) return true;
-
-  const acceptedApplication = await db
-    .select({ id: applications.id })
-    .from(applications)
-    .innerJoin(projectRolesNeeded, eq(applications.projectRoleNeededId, projectRolesNeeded.id))
-    .where(
-      and(
-        eq(projectRolesNeeded.projectId, projectId),
-        eq(applications.clerkUserId, userId),
-        eq(applications.status, "accepted"),
-      ),
-    )
-    .then((rows) => rows[0]);
-
-  if (acceptedApplication) return true;
-
-  const membership = await db
-    .select({ id: projectMembers.id })
-    .from(projectMembers)
-    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.clerkUserId, userId)))
-    .then((rows) => rows[0]);
-
-  return Boolean(membership);
+  return (await getAccess(projectId, userId)) !== null;
 }
 
 /**
@@ -129,6 +100,10 @@ export async function eraseUserAccountData(clerkUserId: string): Promise<void> {
     await tx.update(withdrawals).set({ clerkUserId: DELETED_USER_SENTINEL }).where(eq(withdrawals.clerkUserId, clerkUserId));
     // Direct messages: deleting the thread removes both people's copy (messages cascade).
     await tx.delete(dmThreads).where(or(eq(dmThreads.userA, clerkUserId), eq(dmThreads.userB, clerkUserId)));
+    await tx.delete(chatPreferences).where(eq(chatPreferences.clerkUserId, clerkUserId));
+    await tx.delete(chatInvites).where(eq(chatInvites.clerkUserId, clerkUserId));
+    await tx.update(chatInvites).set({ invitedByClerkUserId: null }).where(eq(chatInvites.invitedByClerkUserId, clerkUserId));
+    await tx.delete(presence).where(eq(presence.clerkUserId, clerkUserId));
     await tx.delete(experiences).where(eq(experiences.clerkUserId, clerkUserId));
     await tx.delete(supportMessages).where(eq(supportMessages.clerkUserId, clerkUserId));
     await tx.delete(userConsent).where(eq(userConsent.userId, clerkUserId));

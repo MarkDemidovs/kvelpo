@@ -1,11 +1,12 @@
 import { auth, clerkClient } from "@clerk/nextjs/server";
 import { db } from "~/server/db";
-import { applications, projects, profiles, projectRolesNeeded } from "~/server/db/schema";
+import { applications, notifications, projects, profiles, projectRolesNeeded } from "~/server/db/schema";
 import { eq, sql, and, gt, inArray } from "drizzle-orm";
 import { isProjectCategory } from "~/lib/categories";
 import { getAdminUserId } from "~/server/admin";
 import { isBoosted } from "~/server/boost";
 import { recordProjectView } from "~/server/views";
+import { getTeam } from "~/server/team";
 import { isPro } from "~/lib/membership";
 
 export async function GET(
@@ -185,7 +186,21 @@ export async function DELETE(
       return Response.json({ error: "Unauthorized" }, { status: 403 });
     }
 
-    await db.delete(projects).where(and(eq(projects.id, projectId), eq(projects.clerkUserId, userId)));
+    const result = await getTeam(projectId);
+    const others = result?.team.filter((member) => member.userId !== userId) ?? [];
+    await db.transaction(async (tx) => {
+      await tx.delete(projects).where(and(eq(projects.id, projectId), eq(projects.clerkUserId, userId)));
+      // No projectId on these: it would delete them along with the project.
+      if (result && others.length > 0) {
+        await tx.insert(notifications).values(
+          others.map((member) => ({
+            clerkUserId: member.userId,
+            type: "project_closed",
+            message: `${result.project.name} was closed by its owner. The project and its team chat were deleted.`,
+          })),
+        );
+      }
+    });
     return new Response(null, { status: 204 });
   } catch (error) {
     console.error("Error deleting project:", error);

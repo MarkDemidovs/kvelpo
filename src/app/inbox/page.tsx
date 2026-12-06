@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@clerk/nextjs';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -31,11 +31,16 @@ function NotificationRow({
   onOpen,
   onDecline,
   busy,
+  inviteId,
+  onAnswer,
 }: {
   notification: NotificationItem;
   onOpen: (notification: NotificationItem, tab?: string) => void;
   onDecline: (notification: NotificationItem) => void;
   busy: boolean;
+  /** Set while this notification's chat invite is waiting for an answer. */
+  inviteId?: number;
+  onAnswer: (notification: NotificationItem, inviteId: number, accept: boolean) => void;
 }) {
   const application = isApplication(notification);
   // Applications received by the owner can be answered right here.
@@ -59,7 +64,26 @@ function NotificationRow({
         <p className="mt-1 text-xs text-dark-muted">
           {timeAgo(notification.createdAt)} &middot; {application ? 'Application' : 'Project update'}
         </p>
-        {answerable && notification.applicationStatus === 'pending' ? (
+        {inviteId !== undefined ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onAnswer(notification, inviteId, false)}
+              disabled={busy}
+              className="rounded-full border border-dark-subtle px-4 py-1.5 text-[13px] font-medium text-fg transition hover:border-dark-muted disabled:opacity-60"
+            >
+              Decline
+            </button>
+            <button
+              type="button"
+              onClick={() => onAnswer(notification, inviteId, true)}
+              disabled={busy}
+              className="rounded-full bg-[var(--btn-primary-bg)] px-4 py-1.5 text-[13px] font-medium text-[var(--btn-primary-fg)] transition hover:opacity-90 disabled:opacity-60"
+            >
+              Accept invite
+            </button>
+          </div>
+        ) : answerable && notification.applicationStatus === 'pending' ? (
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
@@ -79,15 +103,15 @@ function NotificationRow({
           </div>
         ) : answerable && notification.applicationStatus ? (
           <span className={`mt-3 inline-block rounded-full px-3 py-1 text-xs font-semibold ${notification.applicationStatus === 'accepted' ? 'bg-success-bg text-success' : 'bg-dark-tertiary text-fg-secondary'}`}>
-            {notification.applicationStatus === 'accepted' ? 'Accepted' : 'Declined'}
+            {notification.applicationStatus === 'accepted' ? 'Accepted' : notification.applicationStatus === 'removed' ? 'Removed' : 'Declined'}
           </span>
-        ) : notification.projectId ? (
+        ) : notification.projectId && notification.type !== 'chat_invite' && notification.type !== 'removed' ? (
           <button
             type="button"
             onClick={() => onOpen(notification, weekly ? 'insights' : application ? 'applications' : undefined)}
             className="mt-3 rounded-full border border-dark-subtle px-4 py-1.5 text-[13px] font-medium text-fg transition hover:border-dark-muted"
           >
-            {weekly ? 'See insights' : application ? 'Review application' : 'View project'}
+            {weekly ? 'See insights' : application ? 'Review application' : notification.type === 'join_request' ? 'Review request' : 'View project'}
           </button>
         ) : null}
       </div>
@@ -100,8 +124,19 @@ export default function InboxPage() {
   const { isLoaded, isSignedIn } = useAuth();
   const { notifications, applications, unreadCount, markRead, markAllRead, refresh } = useInbox();
   const [decliningId, setDecliningId] = useState<number | null>(null);
+  const [invites, setInvites] = useState<{ id: number; projectId: number }[]>([]);
+  const [answerError, setAnswerError] = useState<string | null>(null);
   const router = useRouter();
   const [filter, setFilter] = useState<Filter>('all');
+
+  // Which invites are still open; reloaded whenever the notifications change.
+  useEffect(() => {
+    if (!isSignedIn) return;
+    fetch('/api/invites')
+      .then((res) => (res.ok ? (res.json() as Promise<{ id: number; projectId: number }[]>) : []))
+      .then(setInvites)
+      .catch(() => undefined);
+  }, [isSignedIn, notifications]);
 
   const counts = useMemo(
     () => ({
@@ -124,6 +159,10 @@ export default function InboxPage() {
 
   const open = (notification: NotificationItem, tab?: string) => {
     void markRead(notification.id);
+    if (notification.type === 'join_request' && notification.projectId) {
+      router.push(`/chats/${notification.projectId}/settings`);
+      return;
+    }
     if (notification.projectId) {
       router.push(`/projects/${notification.projectId}${tab ? `?tab=${tab}` : ''}`);
     }
@@ -147,6 +186,38 @@ export default function InboxPage() {
       setDecliningId(null);
     }
   };
+
+  const answer = async (notification: NotificationItem, inviteId: number, accept: boolean) => {
+    setDecliningId(notification.id);
+    setAnswerError(null);
+    try {
+      const res = await fetch(`/api/invites/${inviteId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accept }),
+      });
+      if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'Couldn’t answer the invite.');
+      setInvites((prev) => prev.filter((invite) => invite.id !== inviteId));
+      if (accept) router.push(`/chats?chat=${notification.projectId}`);
+      await refresh();
+    } catch (err) {
+      setAnswerError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDecliningId(null);
+    }
+  };
+
+  const row = (notification: NotificationItem) => (
+    <NotificationRow
+      key={notification.id}
+      notification={notification}
+      onOpen={open}
+      onDecline={(item) => void decline(item)}
+      busy={decliningId === notification.id}
+      inviteId={notification.type === 'chat_invite' ? invites.find((invite) => invite.projectId === notification.projectId)?.id : undefined}
+      onAnswer={(item, inviteId, accept) => void answer(item, inviteId, accept)}
+    />
+  );
 
   const filters: { value: Filter; label: string }[] = [
     { value: 'all', label: 'All' },
@@ -198,6 +269,8 @@ export default function InboxPage() {
             ) : null}
           </div>
 
+          {answerError ? <p className="mt-4 rounded-xl bg-danger-bg p-3 text-sm text-danger">{answerError}</p> : null}
+
           {visible.length === 0 ? (
             <div className="mt-6 rounded-3xl bg-dark-secondary px-6 py-14 text-center">
               <h2 className="text-lg font-semibold tracking-tight text-fg">Nothing here yet</h2>
@@ -211,7 +284,7 @@ export default function InboxPage() {
                 <div>
                   <p className="mb-2 text-xs font-medium text-fg-secondary">Today</p>
                   <div className="divide-y divide-dark-subtle overflow-hidden rounded-2xl border border-dark-subtle">
-                    {today.map((notification) => <NotificationRow key={notification.id} notification={notification} onOpen={open} onDecline={(item) => void decline(item)} busy={decliningId === notification.id} />)}
+                    {today.map(row)}
                   </div>
                 </div>
               ) : null}
@@ -219,7 +292,7 @@ export default function InboxPage() {
                 <div>
                   <p className="mb-2 text-xs font-medium text-fg-secondary">Earlier</p>
                   <div className="divide-y divide-dark-subtle overflow-hidden rounded-2xl border border-dark-subtle">
-                    {earlier.map((notification) => <NotificationRow key={notification.id} notification={notification} onOpen={open} onDecline={(item) => void decline(item)} busy={decliningId === notification.id} />)}
+                    {earlier.map(row)}
                   </div>
                 </div>
               ) : null}

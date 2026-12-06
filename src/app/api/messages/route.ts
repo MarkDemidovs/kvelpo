@@ -3,6 +3,8 @@ import { db } from "~/server/db";
 import { messages, profiles } from "~/server/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { canAccessProjectChat } from "~/server/queries";
+import { touchPresence } from "~/server/presence";
+import { markRead } from "~/server/unread";
 
 const MAX_MESSAGE_LENGTH = 4000;
 
@@ -43,6 +45,10 @@ export async function GET(req: Request) {
       .where(eq(messages.projectId, projectIdNum))
       .orderBy(desc(messages.createdAt))
       .limit(50);
+
+    await touchPresence(userId);
+    const newest = messageList[0]?.createdAt;
+    if (newest) await markRead(projectIdNum, userId, newest);
 
     return new Response(
       JSON.stringify(

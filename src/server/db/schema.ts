@@ -1,6 +1,7 @@
 import {
   index,
   pgTableCreator,
+  primaryKey,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
@@ -227,6 +228,12 @@ export const projectMembers = createTable("project_member", (d) => ({
     .timestamp({ withTimezone: true })
     .$defaultFn(() => new Date())
     .notNull(),
+  // How they got in: "application" | "invite" | "link" (null for rows from before this existed).
+  joinedVia: d.varchar({ length: 16 }),
+  // Set when they are no longer in the team chat. removalKind says why:
+  // "left" (their choice), "chat" (removed from chat only) or "project" (removed from both).
+  removedAt: d.timestamp({ withTimezone: true }),
+  removalKind: d.varchar({ length: 8 }),
 }), (t) => [
   index("project_members_project_id_idx").on(t.projectId),
   index("project_members_clerk_user_id_idx").on(t.clerkUserId),
@@ -376,6 +383,65 @@ export const dmMessages = createTable("dm_message", (d) => ({
 }), (t) => [
   index("dm_message_thread_idx").on(t.threadId, t.createdAt),
 ]);
+
+/** Team-chat settings of a project. No row means the defaults (chat named after the project). */
+export const chatSettings = createTable("chat_settings", (d) => ({
+  projectId: d.integer().primaryKey()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  chatName: d.varchar({ length: 60 }),
+  description: d.text(),
+  inviteCode: d.varchar({ length: 64 }),
+  inviteApproval: d.boolean().notNull().default(true),
+}), (t) => [
+  uniqueIndex("chat_settings_invite_code_idx").on(t.inviteCode),
+]);
+
+/** One person's own settings for one team chat. */
+export const chatPreferences = createTable("chat_preference", (d) => ({
+  projectId: d.integer().notNull()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  clerkUserId: d.varchar({ length: 256 }).notNull(),
+  muted: d.boolean().notNull().default(false),
+  // "all" | "mentions" | "none"
+  notifyFor: d.varchar({ length: 8 }).notNull().default("all"),
+  lastReadAt: d.timestamp({ withTimezone: true }),
+}), (t) => [
+  primaryKey({ columns: [t.projectId, t.clerkUserId] }),
+  index("chat_preference_user_idx").on(t.clerkUserId),
+]);
+
+/**
+ * A pending way into a project team: an "invite" from an owner or admin, or a
+ * "request" from someone who opened the invite link. Answering it deletes the row.
+ */
+export const chatInvites = createTable("chat_invite", (d) => ({
+  id: d.integer().primaryKey().generatedByDefaultAsIdentity(),
+  projectId: d.integer().notNull()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  // The person who would join.
+  clerkUserId: d.varchar({ length: 256 }).notNull(),
+  invitedByClerkUserId: d.varchar({ length: 256 }),
+  kind: d.varchar({ length: 8 }).notNull(),
+  // The open role an invite fills when accepted, if one was chosen.
+  roleId: d.integer().references(() => projectRolesNeeded.id, { onDelete: "set null" }),
+  createdAt: d
+    .timestamp({ withTimezone: true })
+    .$defaultFn(() => new Date())
+    .notNull(),
+  sentAt: d
+    .timestamp({ withTimezone: true })
+    .$defaultFn(() => new Date())
+    .notNull(),
+}), (t) => [
+  uniqueIndex("chat_invite_unique_idx").on(t.projectId, t.clerkUserId),
+  index("chat_invite_user_idx").on(t.clerkUserId),
+]);
+
+/** When someone last had Messages open, for the online dot. */
+export const presence = createTable("presence", (d) => ({
+  clerkUserId: d.varchar({ length: 256 }).primaryKey(),
+  lastSeenAt: d.timestamp({ withTimezone: true }).notNull(),
+}));
 
 /* -------------------------
    RELATIONS

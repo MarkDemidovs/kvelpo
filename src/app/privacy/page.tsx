@@ -20,6 +20,8 @@ const purposes: Array<[string, string, string]> = [
   ["Keeping accounting records for payments", "Legal obligation (Art. 6(1)(c))", "Boost and withdrawal records, Stripe payment records"],
   ["Keeping the platform secure, preventing fraud and abuse", "Legitimate interests (Art. 6(1)(f)): protecting users and the service", "Account and technical data"],
   ["Reviewing reports and moderating content, including illegal content", "Legal obligation (Art. 6(1)(c), Digital Services Act) and legitimate interests (Art. 6(1)(f))", "Reports, warnings, suspensions, moderation log"],
+  ["Running team chats: who is in each chat and how they joined, access levels (owner, admin, member), invites and join requests, the chat's name and description, and your own mute and notification settings", "Contract (Art. 6(1)(b))", "Team membership, invites, chat settings, your chat preferences"],
+  ["Showing your teammates when you are online in Messages", "Legitimate interests (Art. 6(1)(f)): letting a team see who is around. Browse privately hides it", "The time you last had Messages open"],
   ["Showing project owners who viewed their projects (project view insights)", "Legitimate interests (Art. 6(1)(f)): owners wanting to know who is interested. You can object, and Browse privately hides your name", "Project views"],
   ["Ordering projects in Explore, including Boosts and priority for Pro", "Contract (Art. 6(1)(b)) for paid placements, legitimate interests (Art. 6(1)(f)) for the rest", "Project, plan and Boost data"],
   ["In-app notifications and the weekly summary for project owners", "Contract (Art. 6(1)(b)) for notifications about your applications and projects, legitimate interests (Art. 6(1)(f)) for the weekly summary", "Notifications, views, applications"],
@@ -35,7 +37,7 @@ export default function PrivacyPage() {
   return (
     <LegalPageShell title="Privacy Policy" lang="en" alternateHref="/lv/privacy">
           <section>
-            <h2 className={h2}>Last Updated: November 22, 2026</h2>
+            <h2 className={h2}>Last Updated: December 6, 2026</h2>
             <p className="text-sm">
               This Privacy Policy explains how kvelpo (&quot;we&quot;, &quot;our&quot;, or &quot;us&quot;) collects, uses, and protects your personal information. It follows the General Data Protection Regulation (GDPR) and Latvian data protection law.
             </p>
@@ -76,6 +78,8 @@ export default function PrivacyPage() {
                 <h3 className={h3}>2.3 Messages and Activity</h3>
                 <ul className="list-disc pl-5 space-y-1">
                   <li>Messages you send in project team chats and direct messages you send to other members</li>
+                  <li>Team chat details: which team chats you are in, when and how you joined (application, invite or invite link), your access level, whether you left or were removed, invites and requests to join, and each chat&apos;s name and description. Your own chat settings: mute, which messages to be told about, and the last message you read</li>
+                  <li>When you last had Messages open (one time, overwritten each time), to show your teammates that you are online</li>
                   <li>Project views: when you are signed in and open another person&apos;s public project, we record one entry per project per day, containing the project, your account, the date, your first listed skill, and whether you were browsing privately. We do not record views by signed-out visitors, and we do not record owners viewing their own projects. This is on by default for everyone</li>
                   <li>In-app notifications about applications, decisions on your applications, and a weekly summary for project owners</li>
                   <li>Anonymous page-view counts: each time a page is opened we add one to a daily counter for that page and, if there was one, the website the visitor came from. The counter is not linked to you: we do not store your IP address, your account, a cookie, or your browser details with it. Visitors who send Do Not Track or Global Privacy Control are not counted, and neither are the admin pages</li>
@@ -151,6 +155,7 @@ export default function PrivacyPage() {
                   <li>Your public profile, and the projects you make public, are visible to other members and to visitors.</li>
                   <li>Owners of a project you viewed can see that someone viewed it. If the owner is on Pro, they also see your name and the date. If you switched on <strong>Browse privately</strong> in Settings, they see only your first listed skill (for example &quot;Someone with design skills&quot;) and no name or profile link.</li>
                   <li>Direct messages are visible only to you and the person you are writing with. Team chat messages are visible to the members of that project.</li>
+                  <li>Members of a team chat see each other&apos;s name, project role, access level, when and how each person joined, and whether they are online. With <strong>Browse privately</strong> on, you never show as online. Your bio and skills appear there only if your profile is public.</li>
                 </ul>
               </div>
             </div>
@@ -184,6 +189,8 @@ export default function PrivacyPage() {
                 <li><strong>Account and Profile Data:</strong> Retained while your account is active</li>
                 <li><strong>Project Data:</strong> Retained until you delete the project or your account</li>
                 <li><strong>Project Team Chat Messages and Applications:</strong> Anonymized (disassociated from your identity) immediately when your account is deleted, rather than deleted outright, so the other party&apos;s conversation or application history stays intact</li>
+                <li><strong>Team Chat Membership, Invites and Chat Settings:</strong> Kept while the project exists and deleted with it. Invites and join requests are deleted once they are answered or cancelled. When you delete your account, your chat settings, invites and online time are deleted, and your membership record is disassociated from your identity</li>
+                <li><strong>Online Time:</strong> Only the latest time is kept, overwritten each time you open Messages, and deleted when you delete your account</li>
                 <li><strong>Direct Messages:</strong> Deleted, for both people, when either person deletes their account. You can also ask us to delete a conversation at {COMPANY.privacyEmail}</li>
                 <li><strong>Project Views:</strong> Kept while the project exists. Views you made are deleted when you delete your account, and views of a project are deleted with the project</li>
                 <li><strong>Notifications:</strong> Deleted automatically 6 months after they were created, or when you delete your account</li>

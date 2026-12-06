@@ -70,12 +70,13 @@ export async function POST(
       .where(
         and(
           eq(applications.clerkUserId, userId),
-          eq(applications.projectRoleNeededId, projectRoleNeededId)
+          eq(applications.projectRoleNeededId, projectRoleNeededId),
+          inArray(applications.status, ["pending", "accepted"])
         )
       )
       .then((rows) => rows[0]);
 
-    if (existingApplication && existingApplication.status !== "rejected") {
+    if (existingApplication) {
       return Response.json({ error: "You already have an active application for this role" }, { status: 400 });
     }
 

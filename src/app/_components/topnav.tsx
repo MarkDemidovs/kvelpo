@@ -128,7 +128,7 @@ export default function TopNav() {
           <Link href="/projects" onClick={(event) => requireSignIn(event, "/projects")} className={tabClass(pathname === "/projects")}>
             My projects
           </Link>
-          <Link href="/chats" onClick={(event) => requireSignIn(event, "/chats")} className={tabClass(pathname === "/chats")}>
+          <Link href="/chats" onClick={(event) => requireSignIn(event, "/chats")} className={tabClass(pathname.startsWith("/chats"))}>
             Messages
           </Link>
         </div>

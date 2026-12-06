@@ -20,6 +20,8 @@ const purposes: Array<[string, string, string]> = [
   ["Grāmatvedības uzskaite par maksājumiem", "Juridisks pienākums (6. panta 1. punkta c) apakšpunkts)", "Boost un atteikumu ieraksti, Stripe maksājumu ieraksti"],
   ["Platformas drošības nodrošināšana, krāpšanas un ļaunprātīgas izmantošanas novēršana", "Leģitīmās intereses (6. panta 1. punkta f) apakšpunkts): lietotāju un pakalpojuma aizsardzība", "Konta un tehniskie dati"],
   ["Ziņojumu izskatīšana un satura moderēšana, tostarp nelikumīga satura", "Juridisks pienākums (6. panta 1. punkta c) apakšpunkts, Digitālo pakalpojumu akts) un leģitīmās intereses (6. panta 1. punkta f) apakšpunkts)", "Ziņojumi, brīdinājumi, apturēšanas, moderācijas žurnāls"],
+  ["Komandas tērzēšanu darbība: kas ir katrā tērzēšanā un kā pievienojās, piekļuves līmeņi (īpašnieks, administrators, dalībnieks), uzaicinājumi un pievienošanās pieprasījumi, tērzēšanas nosaukums un apraksts, kā arī jūsu skaņas izslēgšanas un paziņojumu iestatījumi", "Līgums (6. panta 1. punkta b) apakšpunkts)", "Komandas dalība, uzaicinājumi, tērzēšanas iestatījumi, jūsu tērzēšanas izvēles"],
+  ["Komandas biedru informēšana, ka esat tiešsaistē sadaļā Ziņas", "Leģitīmās intereses (6. panta 1. punkta f) apakšpunkts): ļaut komandai redzēt, kurš ir klāt. Pārlūkot privāti to paslēpj", "Laiks, kad pēdējo reizi atvērāt Ziņas"],
   ["Projektu īpašnieku informēšana par to, kas skatījies viņu projektus (projektu skatījumu informācija)", "Leģitīmās intereses (6. panta 1. punkta f) apakšpunkts): īpašnieki vēlas zināt, kas interesējas. Jūs varat iebilst, un “Pārlūkot privāti” paslēpj jūsu vārdu", "Projektu skatījumi"],
   ["Projektu sakārtošana Explore, tostarp Boost un Pro prioritāte", "Līgums (6. panta 1. punkta b) apakšpunkts) maksas vietām, leģitīmās intereses (6. panta 1. punkta f) apakšpunkts) pārējam", "Projektu, plānu un Boost dati"],
   ["Lietotnes paziņojumi un iknedēļas kopsavilkums projektu īpašniekiem", "Līgums (6. panta 1. punkta b) apakšpunkts) paziņojumiem par jūsu pieteikumiem un projektiem, leģitīmās intereses (6. panta 1. punkta f) apakšpunkts) iknedēļas kopsavilkumam", "Paziņojumi, skatījumi, pieteikumi"],
@@ -35,7 +37,7 @@ export default function PrivacyPageLv() {
   return (
     <LegalPageShell title="Privātuma politika" lang="lv" alternateHref="/privacy">
           <section>
-            <h2 className={h2}>Pēdējo reizi atjaunināts: 2026. gada 22. novembrī</h2>
+            <h2 className={h2}>Pēdējo reizi atjaunināts: 2026. gada 6. decembrī</h2>
             <p className="text-sm">
               Šī Privātuma politika paskaidro, kā kvelpo (“mēs”) vāc, izmanto un aizsargā jūsu personas datus. Tā atbilst Vispārīgajai datu aizsardzības regulai (VDAR) un Latvijas datu aizsardzības tiesību aktiem.
             </p>
@@ -77,6 +79,8 @@ export default function PrivacyPageLv() {
                 <h3 className={h3}>2.3. Ziņojumi un aktivitāte</h3>
                 <ul className="list-disc pl-5 space-y-1">
                   <li>Ziņojumi, ko sūtāt projektu komandas tērzēšanā, un tiešie ziņojumi citiem dalībniekiem</li>
+                  <li>Komandas tērzēšanas dati: kurās komandas tērzēšanās esat, kad un kā pievienojāties (pieteikums, uzaicinājums vai uzaicinājuma saite), jūsu piekļuves līmenis, vai aizgājāt vai tikāt noņemts, uzaicinājumi un pievienošanās pieprasījumi, kā arī katras tērzēšanas nosaukums un apraksts. Jūsu pašu tērzēšanas iestatījumi: skaņas izslēgšana, par kuriem ziņojumiem paziņot un pēdējais izlasītais ziņojums</li>
+                  <li>Kad pēdējo reizi atvērāt Ziņas (viens laiks, ko katru reizi pārrakstām), lai komandas biedri redzētu, ka esat tiešsaistē</li>
                   <li>Projektu skatījumi: kad esat pierakstījies un atverat cita publisku projektu, mēs reģistrējam vienu ierakstu par projektu dienā, kas satur projektu, jūsu kontu, datumu, jūsu pirmo norādīto prasmi un to, vai pārlūkojāt privāti. Mēs nereģistrējam nepierakstījušos apmeklētāju skatījumus un nereģistrējam īpašniekus, kas skatās savus projektus. Tas pēc noklusējuma ir ieslēgts visiem</li>
                   <li>Lietotnes paziņojumi par pieteikumiem, lēmumiem par jūsu pieteikumiem un iknedēļas kopsavilkums projektu īpašniekiem</li>
                   <li>Anonīmi lapu skatījumu skaitļi: katru reizi, kad tiek atvērta lapa, mēs pieskaitām vienu dienas skaitītājam šai lapai un, ja bija, vietnei, no kuras apmeklētājs atnāca. Skaitītājs nav saistīts ar jums: mēs nenoglabājam jūsu IP adresi, kontu, sīkdatni vai pārlūka datus. Apmeklētāji, kas sūta Do Not Track vai Global Privacy Control, netiek skaitīti, tāpat kā administrēšanas lapas</li>
@@ -152,6 +156,7 @@ export default function PrivacyPageLv() {
                   <li>Jūsu publiskais profils un projekti, ko padarāt publiskus, ir redzami citiem dalībniekiem un apmeklētājiem.</li>
                   <li>Projekta, ko skatījāties, īpašnieki redz, ka kāds to skatījies. Ja īpašnieks ir Pro, viņš redz arī jūsu vārdu un datumu. Ja iestatījumos ieslēdzāt <strong>Pārlūkot privāti</strong>, viņi redz tikai jūsu pirmo norādīto prasmi (piemēram, “Kāds ar dizaina prasmēm”), bez vārda vai profila saites.</li>
                   <li>Tiešie ziņojumi ir redzami tikai jums un personai, ar kuru sarakstāties. Komandas tērzēšanas ziņojumi ir redzami attiecīgā projekta dalībniekiem.</li>
+                  <li>Komandas tērzēšanas dalībnieki redz cits cita vārdu, lomu projektā, piekļuves līmeni, kad un kā katrs pievienojās un vai viņš ir tiešsaistē. Ja ieslēgts <strong>Pārlūkot privāti</strong>, jūs nekad netiekat rādīts tiešsaistē. Jūsu apraksts un prasmes tur redzamas tikai tad, ja jūsu profils ir publisks.</li>
                 </ul>
               </div>
             </div>
@@ -185,6 +190,8 @@ export default function PrivacyPageLv() {
                 <li><strong>Konta un profila dati:</strong> glabājas, kamēr jūsu konts ir aktīvs</li>
                 <li><strong>Projektu dati:</strong> glabājas, līdz dzēšat projektu vai kontu</li>
                 <li><strong>Projektu komandas tērzēšanas ziņojumi un pieteikumi:</strong> tiek anonimizēti (atsaistīti no jūsu identitātes) nekavējoties, kad dzēšat savu kontu, nevis dzēsti pavisam, lai otras puses sarakstes vai pieteikumu vēsture paliktu neskarta</li>
+                <li><strong>Komandas tērzēšanas dalība, uzaicinājumi un tērzēšanas iestatījumi:</strong> glabājas, kamēr projekts pastāv, un tiek dzēsti kopā ar to. Uzaicinājumi un pievienošanās pieprasījumi tiek dzēsti, kad uz tiem atbildēts vai tie atcelti. Kad dzēšat savu kontu, jūsu tērzēšanas iestatījumi, uzaicinājumi un tiešsaistes laiks tiek dzēsti, bet jūsu dalības ieraksts tiek atsaistīts no jūsu identitātes</li>
+                <li><strong>Tiešsaistes laiks:</strong> glabājam tikai jaunāko laiku, ko pārrakstām katru reizi, kad atverat Ziņas, un dzēšam, kad dzēšat savu kontu</li>
                 <li><strong>Tiešie ziņojumi:</strong> tiek dzēsti abiem, kad jebkurš no diviem dalībniekiem dzēš savu kontu. Varat arī lūgt mums dzēst sarakstes vēsturi, rakstot uz {COMPANY.privacyEmail}</li>
                 <li><strong>Projektu skatījumi:</strong> glabājas, kamēr projekts pastāv. Jūsu veiktie skatījumi tiek dzēsti, kad dzēšat savu kontu, un projekta skatījumi tiek dzēsti kopā ar projektu</li>
                 <li><strong>Paziņojumi:</strong> tiek dzēsti automātiski 6 mēnešus pēc izveides vai kad dzēšat savu kontu</li>
