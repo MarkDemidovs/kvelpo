@@ -26,31 +26,34 @@ function CreateProjectButton({ className = "btn-primary", children = "Create a p
 
 const STEPS = [
   { n: "01", title: "Post your project", body: "Name it, describe it, and list the roles you need, with how many people and what for." },
-  { n: "02", title: "Review applicants", body: "Anyone can apply with a short message. Accept who fits, decline the rest." },
-  { n: "03", title: "Work in one place", body: "Accepted members get a project chat automatically, with no extra tools to set up." },
+  { n: "02", title: "Review applicants", body: "Anyone can apply with a short message. Accept who fits, decline the rest, or invite people yourself." },
+  { n: "03", title: "Work in one place", body: "Everyone on the team gets a shared chat automatically, and you can message anyone directly." },
 ];
 
 // Prices come from lib/pricing.ts so they always match what is charged.
 const PLANS = [
   { name: "Free", price: formatPrice(0), note: `Up to ${PRICING.freeProjects} active projects` },
-  { name: "Pro", price: `${formatPrice(PRICING.proMonthly)}/mo`, note: "Unlimited active projects" },
+  { name: "Pro", price: `${formatPrice(PRICING.proMonthly)}/mo`, note: "Unlimited projects, see who viewed them" },
   { name: "Boost", price: formatPrice(PRICING.boost), note: `${PRICING.boostDays} days at the top of Explore` },
 ];
 
 const FAQ = [
   {
     q: "Does it cost anything to post a project?",
-    a: "No. Posting a project and applying to roles is free. Paid plans only raise how many active projects you can run at once.",
+    a: `No. Posting projects and applying to roles is free, for up to ${PRICING.freeProjects} active projects. Pro lifts that limit and shows who viewed your projects; a Boost puts one project at the top of Explore for ${PRICING.boostDays} days.`,
   },
   {
     q: "What happens after I apply?",
-    a: "The project owner sees your message and accepts or declines. You'll see the status update in your inbox either way.",
+    a: "The project owner sees your message and accepts or declines. You'll see the answer in your inbox, and once you're in, you're added to the team chat.",
   },
   {
     q: "Can I be part of more than one project?",
-    a: "Yes, there's no limit on how many projects you can join as a member. Plan limits only apply to projects you own.",
+    a: "Yes. You can have applications open on up to 3 projects at a time, and there's no limit on how many teams you're part of. Plan limits only apply to projects you own.",
   },
-  { q: "Do I need another app to talk to my team?", a: "No. Accepted members get a project chat built in from day one." },
+  {
+    q: "Do I need another app to talk to my team?",
+    a: "No. Every project has a team chat built in from day one, and you can send direct messages to other members too.",
+  },
 ];
 
 export default function Landing() {
@@ -135,8 +138,8 @@ export default function Landing() {
               <p className="label-eyebrow">Once you&apos;re in</p>
               <h3 className="mt-4.5 text-3xl font-bold leading-tight tracking-tight text-fg">No extra tools to set up</h3>
               <p className="mt-4 max-w-md text-[15px] leading-relaxed text-fg-secondary">
-                Every project gets its own chat the moment someone&apos;s accepted. Members talk, share updates, and coordinate right there. No
-                separate Discord, no group chat full of strangers.
+                Every project gets its own team chat the moment someone joins. Members talk, share updates and coordinate right there, and
+                you can name the chat, make admins and invite people with a link. No separate Discord, no group chat full of strangers.
               </p>
             </div>
             <div className="card-raised flex flex-col gap-3.5 p-6">
