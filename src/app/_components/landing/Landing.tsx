@@ -4,13 +4,17 @@ import { SignInButton } from "@clerk/nextjs";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatPrice, PRICING } from "~/lib/pricing";
-import { fill } from "~/lib/i18n";
 import Reveal from "../Reveal";
 import DriftHero, { HERO_PRIMARY, HERO_SECONDARY } from "../DriftHero";
 import { useT } from "../LangProvider";
 
+/**
+ * The public landing page: the drifting-skills hero, then the sections the
+ * page had before the October rebuild.
+ */
+
 /** Opens the sign-in modal, then drops the visitor straight into "create a project". */
-function PostIdeaButton({ className = "btn-primary", children = "Post your idea" }: { className?: string; children?: ReactNode }) {
+function CreateProjectButton({ className = "btn-primary", children = "Create a project" }: { className?: string; children?: ReactNode }) {
   return (
     <SignInButton mode="modal" forceRedirectUrl="/?create=true">
       <button type="button" className={className}>
@@ -20,250 +24,193 @@ function PostIdeaButton({ className = "btn-primary", children = "Post your idea"
   );
 }
 
-const Check = () => (
-  <svg className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.4} viewBox="0 0 24 24">
-    <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
+const STEPS = [
+  { n: "01", title: "Post your project", body: "Name it, describe it, and list the roles you need, with how many people and what for." },
+  { n: "02", title: "Review applicants", body: "Anyone can apply with a short message. Accept who fits, decline the rest." },
+  { n: "03", title: "Work in one place", body: "Accepted members get a project chat automatically, with no extra tools to set up." },
+];
 
-/* ------------------------------------------------------------- audience */
+// Prices come from lib/pricing.ts so they always match what is charged.
+const PLANS = [
+  { name: "Free", price: formatPrice(0), note: `Up to ${PRICING.freeProjects} active projects` },
+  { name: "Pro", price: `${formatPrice(PRICING.proMonthly)}/mo`, note: "Unlimited active projects" },
+  { name: "Boost", price: formatPrice(PRICING.boost), note: `${PRICING.boostDays} days at the top of Explore` },
+];
 
-function Audience() {
-  return (
-    <section className="mx-auto max-w-6xl px-4 pb-20">
-      <div className="grid gap-4 md:grid-cols-2">
-        <Reveal className="flex min-h-[340px] flex-col rounded-3xl border border-dark-subtle bg-dark-card p-8">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-dark-muted">For creators</p>
-          <h2 className="mt-3 text-3xl font-bold leading-tight tracking-tight text-fg">Have an idea? Post it and pick your team.</h2>
-          <ul className="mt-5 space-y-2 text-sm text-fg-secondary">
-            {["List the roles you need and how many people", "Review applicants and choose who joins", "Get a team chat the moment someone joins"].map((line) => (
-              <li key={line} className="flex gap-2.5">
-                <span className="text-success">
-                  <Check />
-                </span>
-                {line}
-              </li>
-            ))}
-          </ul>
-          <div className="mt-auto pt-8">
-            <PostIdeaButton>Post a project</PostIdeaButton>
-          </div>
-        </Reveal>
-
-        <Reveal className="flex min-h-[340px] flex-col rounded-3xl bg-accent-blue p-8 text-accent-fg">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70">For builders</p>
-          <h2 className="mt-3 text-3xl font-bold leading-tight tracking-tight">Have a skill? Join something worth building.</h2>
-          <ul className="mt-5 space-y-2 text-sm text-white/85">
-            {["Browse projects by the skills they need", "Apply with a short message", "Hear back from the person running it"].map((line) => (
-              <li key={line} className="flex gap-2.5">
-                <Check />
-                {line}
-              </li>
-            ))}
-          </ul>
-          <div className="mt-auto pt-8">
-            <Link href="/projects" className="inline-flex items-center justify-center rounded-full bg-white px-6 py-3 text-[15px] font-semibold text-black transition hover:-translate-y-0.5">
-              Find a project
-            </Link>
-          </div>
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-/* ---------------------------------------------------------- how it works */
-
-function HowItWorks() {
-  const steps = [
-    { n: "1", title: "Post your idea", body: "Describe what you're building and list the roles you need. It takes about two minutes." },
-    { n: "2", title: "Pick your team", body: "People apply with a short message. You look at their profiles and choose who joins." },
-    { n: "3", title: "Build together", body: "Your team gets a shared chat right away, so the work can start the same day." },
-  ];
-
-  return (
-    <section id="how-it-works" className="bg-dark-secondary py-20">
-      <div className="mx-auto max-w-6xl px-4">
-        <Reveal className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <h2 className="text-4xl font-bold tracking-tight text-fg sm:text-5xl">How it works</h2>
-          <p className="max-w-[16rem] text-sm text-fg-secondary">From idea to team in three steps. No experience needed.</p>
-        </Reveal>
-        <div className="mt-10 grid gap-8 sm:grid-cols-3">
-          {steps.map((step) => (
-            <Reveal key={step.n} className="border-t border-dark pt-5">
-              <p className="text-7xl font-bold leading-none text-dark-muted/50">{step.n}</p>
-              <h3 className="mt-6 text-lg font-semibold text-fg">{step.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-fg-secondary">{step.body}</p>
-            </Reveal>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ----------------------------------------------------------------- bento */
-
-const BAR_HEIGHTS = [28, 40, 34, 52, 46, 70, 100];
-
-function Bento() {
-  return (
-    <section className="mx-auto max-w-6xl px-4 py-20">
-      <Reveal>
-        <h2 className="text-4xl font-bold tracking-tight text-fg sm:text-5xl">Everything a new team needs</h2>
-      </Reveal>
-
-      <div className="mt-10 grid gap-4 md:grid-cols-3">
-        <Reveal className="flex flex-col rounded-3xl bg-dark-secondary p-7 md:col-span-2">
-          <h3 className="text-lg font-semibold text-fg">Team chat, built in</h3>
-          <p className="mt-1.5 max-w-md text-sm text-fg-secondary">
-            Every project gets its own chat the moment someone joins. No Discord server, no group chat full of strangers.
-          </p>
-          <div className="mt-6 space-y-3">
-            <div>
-              <p className="mb-1 text-[11px] text-dark-muted">Sara K.</p>
-              <span className="inline-block rounded-2xl rounded-bl-md bg-dark-primary px-3.5 py-2 text-sm text-fg">
-                Just pushed the new onboarding screens
-              </span>
-            </div>
-            <div className="text-right">
-              <p className="mb-1 text-[11px] text-dark-muted">You</p>
-              <span className="inline-block rounded-2xl rounded-br-md bg-accent-blue px-3.5 py-2 text-sm text-accent-fg">
-                Looks great, testing now
-              </span>
-            </div>
-          </div>
-        </Reveal>
-
-        <Reveal className="rounded-3xl bg-dark-secondary p-7">
-          <h3 className="text-lg font-semibold text-fg">Roles, not job posts</h3>
-          <p className="mt-1.5 text-sm text-fg-secondary">Say exactly who you need and how many.</p>
-          <div className="mt-6 flex flex-wrap gap-2">
-            {[
-              { label: "Designer · 2 open", solid: true },
-              { label: "Developer · 1 open", solid: false },
-              { label: "Marketer · 1 open", solid: false },
-              { label: "Writer · 1 open", solid: false },
-            ].map((chip) => (
-              <span
-                key={chip.label}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium ${
-                  chip.solid ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]" : "border border-dark-subtle bg-dark-primary text-fg"
-                }`}
-              >
-                {chip.label}
-              </span>
-            ))}
-          </div>
-        </Reveal>
-
-        <Reveal className="rounded-3xl bg-dark-secondary p-7">
-          <h3 className="text-lg font-semibold text-fg">See who&apos;s interested</h3>
-          <p className="mt-1.5 text-sm text-fg-secondary">Insights show how many people viewed your project.</p>
-          <div className="mt-6 flex h-24 items-end gap-2" aria-hidden="true">
-            {BAR_HEIGHTS.map((height, index) => (
-              <span
-                key={index}
-                className={`animate-rise flex-1 rounded-md ${index === BAR_HEIGHTS.length - 1 ? "bg-accent-blue" : "bg-accent-blue/25"}`}
-                style={{ height: `${height}%`, animationDelay: `${index * 80}ms` }}
-              />
-            ))}
-          </div>
-        </Reveal>
-
-        <Reveal className="rounded-3xl bg-dark-secondary p-7 md:col-span-2">
-          <h3 className="text-lg font-semibold text-fg">Boost when it matters</h3>
-          <p className="mt-1.5 max-w-md text-sm text-fg-secondary">
-            Put your project at the top of Explore for {PRICING.boostDays} days with a Sponsored label. {formatPrice(PRICING.boost)}, one time.
-          </p>
-          <div className="mt-6 flex items-center justify-between gap-3 rounded-2xl border border-dark-subtle bg-dark-primary px-4 py-3.5">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-fg">Weekend recipe app</p>
-              <p className="text-xs text-dark-muted">2 roles open · Posted today</p>
-            </div>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent-blue/12 px-3 py-1 text-xs font-semibold text-accent-blue">
-              Sponsored
-              <svg className="h-3 w-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
-              </svg>
-            </span>
-          </div>
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-/* -------------------------------------------------------------- pricing */
-
-function PricingStrip() {
-  const t = useT();
-  return (
-    <section className="mx-auto max-w-6xl px-4 pb-20">
-      <Reveal className="flex flex-col gap-5 rounded-3xl border border-dark-subtle p-7 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-fg">{t("lpFree")}</h2>
-          <p className="mt-1 text-sm text-fg-secondary">
-            {fill(t("lpPro"), { price: formatPrice(PRICING.proMonthly) })} {fill(t("lpBoost"), { price: formatPrice(PRICING.boost) })}{" "}
-            <span className="text-xs text-dark-muted">{t("lpPriceNote")}</span>
-          </p>
-        </div>
-        <div className="flex gap-3">
-          <Link href="/profile/subscription" className="btn-secondary !px-5 !py-2.5 text-sm">
-            {t("lpSeePricing")}
-          </Link>
-          <SignInButton mode="modal">
-            <button type="button" className="btn-primary !px-5 !py-2.5 text-sm">
-              {t("lpStart")}
-            </button>
-          </SignInButton>
-        </div>
-      </Reveal>
-    </section>
-  );
-}
-
-/* ------------------------------------------------------------- final CTA */
-
-function FinalCta() {
-  return (
-    <section className="bg-accent-blue px-4 py-24 text-center text-accent-fg">
-      <Reveal>
-        <h2 className="text-5xl font-bold tracking-tight sm:text-7xl">No idea is impossible.</h2>
-        <p className="mt-4 text-base text-white/80">Post yours today. It&apos;s free.</p>
-        <div className="mt-8">
-          <SignInButton mode="modal" forceRedirectUrl="/?create=true">
-            <button
-              type="button"
-              className="inline-flex items-center justify-center rounded-full bg-white px-7 py-3 text-[15px] font-semibold text-black transition hover:-translate-y-0.5"
-            >
-              Post your idea
-            </button>
-          </SignInButton>
-        </div>
-      </Reveal>
-    </section>
-  );
-}
+const FAQ = [
+  {
+    q: "Does it cost anything to post a project?",
+    a: "No. Posting a project and applying to roles is free. Paid plans only raise how many active projects you can run at once.",
+  },
+  {
+    q: "What happens after I apply?",
+    a: "The project owner sees your message and accepts or declines. You'll see the status update in your inbox either way.",
+  },
+  {
+    q: "Can I be part of more than one project?",
+    a: "Yes, there's no limit on how many projects you can join as a member. Plan limits only apply to projects you own.",
+  },
+  { q: "Do I need another app to talk to my team?", a: "No. Accepted members get a project chat built in from day one." },
+];
 
 export default function Landing() {
+  const t = useT();
+
   return (
-    <main className="overflow-x-hidden bg-dark-primary text-fg">
+    <main className="min-h-screen overflow-x-hidden bg-dark-primary text-fg">
       <DriftHero
         actions={
           <>
-            <PostIdeaButton className={HERO_PRIMARY}>Post a project</PostIdeaButton>
+            <CreateProjectButton className={HERO_PRIMARY}>Post a project</CreateProjectButton>
             <Link href="/projects" className={HERO_SECONDARY}>
               Browse projects
             </Link>
           </>
         }
       />
-      <Audience />
-      <HowItWorks />
-      <Bento />
-      <PricingStrip />
-      <FinalCta />
+
+      {/* HOW IT WORKS */}
+      <section className="border-t border-dark-subtle">
+        <div className="mx-auto max-w-6xl px-4 py-20">
+          <Reveal>
+            <p className="label-eyebrow">How it works</p>
+            <div className="mt-11 grid gap-14 sm:grid-cols-3">
+              {STEPS.map((step) => (
+                <div key={step.n}>
+                  <span className="text-sm font-semibold text-accent-blue">{step.n}</span>
+                  <h3 className="mt-3.5 text-xl font-semibold tracking-tight text-fg">{step.title}</h3>
+                  <p className="mt-3.5 text-[15px] leading-relaxed text-fg-secondary">{step.body}</p>
+                </div>
+              ))}
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* BOTH SIDES */}
+      <section className="border-t border-dark-subtle">
+        <div className="mx-auto max-w-6xl px-4 py-20">
+          <Reveal>
+            <div className="grid gap-16 sm:grid-cols-2">
+              <div>
+                <p className="label-eyebrow">If you&apos;re starting something</p>
+                <h3 className="mt-4.5 text-[28px] font-bold leading-tight tracking-tight text-fg">Post it, and say what you need</h3>
+                <p className="mt-4 text-[15px] leading-relaxed text-fg-secondary">
+                  Describe what you&apos;re building and list the roles you&apos;re missing, like a designer or a backend developer, with however many
+                  spots each one has open. Applicants come to you.
+                </p>
+                <div className="card-raised mt-7 flex items-center justify-between gap-4 p-5">
+                  <div>
+                    <p className="text-sm font-semibold text-fg">Product designer</p>
+                    <p className="mt-0.5 text-xs text-dark-muted">1 spot open</p>
+                  </div>
+                  <span className="btn-secondary shrink-0 !px-4 !py-2 text-xs">Apply</span>
+                </div>
+              </div>
+              <div>
+                <p className="label-eyebrow">If you want in on one</p>
+                <h3 className="mt-4.5 text-[28px] font-bold leading-tight tracking-tight text-fg">Apply, and hear back directly</h3>
+                <p className="mt-4 text-[15px] leading-relaxed text-fg-secondary">
+                  Browse open projects, apply to the roles that fit with a short message, and hear back from the person actually running it, not a
+                  form that goes nowhere.
+                </p>
+                <div className="card-raised mt-7 flex items-center justify-between gap-4 p-5">
+                  <div>
+                    <p className="text-sm font-semibold text-fg">Your application</p>
+                    <p className="mt-0.5 text-xs text-dark-muted">Weekend recipe app &middot; Designer</p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-dark-tertiary px-4 py-2 text-xs font-semibold text-accent-blue">Pending</span>
+                </div>
+              </div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* CHAT */}
+      <section className="border-t border-dark-subtle">
+        <div className="mx-auto max-w-6xl px-4 py-20">
+          <Reveal className="grid gap-16 sm:grid-cols-[1.1fr_1fr] sm:items-center">
+            <div>
+              <p className="label-eyebrow">Once you&apos;re in</p>
+              <h3 className="mt-4.5 text-3xl font-bold leading-tight tracking-tight text-fg">No extra tools to set up</h3>
+              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-fg-secondary">
+                Every project gets its own chat the moment someone&apos;s accepted. Members talk, share updates, and coordinate right there. No
+                separate Discord, no group chat full of strangers.
+              </p>
+            </div>
+            <div className="card-raised flex flex-col gap-3.5 p-6">
+              <div className="flex flex-col items-start gap-1">
+                <span className="text-xs text-dark-muted">Sara K.</span>
+                <span className="rounded-2xl rounded-bl-md bg-dark-tertiary px-3.5 py-2 text-sm text-fg-secondary">
+                  Just pushed the new onboarding screens
+                </span>
+              </div>
+              <div className="flex flex-col items-end gap-1">
+                <span className="text-xs text-dark-muted">You</span>
+                <span className="rounded-2xl rounded-br-md bg-accent-blue px-3.5 py-2 text-sm text-accent-fg">Looks great, testing now</span>
+              </div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* PRICING TEASER */}
+      <section className="border-t border-dark-subtle">
+        <div className="mx-auto max-w-6xl px-4 py-20">
+          <Reveal>
+            <div className="flex items-baseline justify-between">
+              <p className="label-eyebrow">Plans</p>
+              <Link href="/profile/subscription" className="text-sm text-fg-secondary hover:text-fg">
+                See full pricing &rarr;
+              </Link>
+            </div>
+            <div className="mt-9 grid gap-5 sm:grid-cols-3">
+              {PLANS.map((plan) => (
+                <div key={plan.name} className="card-raised p-8">
+                  <p className="text-[15px] font-semibold text-fg">{plan.name}</p>
+                  <p className="mt-2.5 text-[32px] font-bold text-fg">{plan.price}</p>
+                  <p className="mt-2 text-sm text-fg-secondary">{plan.note}</p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-4 text-xs text-dark-muted">{t("lpPriceNote")}</p>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section className="border-t border-dark-subtle">
+        <div className="mx-auto max-w-6xl px-4 py-20">
+          <Reveal>
+            <p className="label-eyebrow">A few things people ask</p>
+            <div className="mt-9 grid gap-9 sm:grid-cols-2">
+              {FAQ.map((item) => (
+                <div key={item.q}>
+                  <h4 className="text-base font-semibold text-fg">{item.q}</h4>
+                  <p className="mt-2.5 text-sm leading-relaxed text-fg-secondary">{item.a}</p>
+                </div>
+              ))}
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* FINAL CTA */}
+      <section className="relative overflow-hidden border-t border-dark-subtle">
+        <div
+          className="pointer-events-none absolute -top-40 left-1/2 h-[500px] w-[500px] -translate-x-1/2 rounded-full opacity-60 blur-2xl"
+          style={{ background: "radial-gradient(circle, color-mix(in oklab, var(--accent) 15%, transparent), transparent 68%)" }}
+        />
+        <div className="relative mx-auto max-w-6xl px-4 py-24 text-center">
+          <Reveal>
+            <h2 className="text-4xl font-bold tracking-tight text-fg">Ready to stop building alone?</h2>
+            <div className="mt-7">
+              <CreateProjectButton />
+            </div>
+          </Reveal>
+        </div>
+      </section>
     </main>
   );
 }
