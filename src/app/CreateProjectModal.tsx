@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import skillsConfig from "~/data/skills.json";
+import SkillPicker from "~/app/_components/SkillPicker";
 import { PROJECT_CATEGORIES, type ProjectCategory } from "~/lib/categories";
 
 interface CreateProjectModalProps {
@@ -271,24 +271,8 @@ export default function CreateProjectModal({ isOpen, onClose, onProjectCreated }
                       <p className="text-sm font-medium text-fg">Skills people need</p>
                       <span className="text-xs text-dark-muted">{tags.length} / 3</span>
                     </div>
-                    <div className="mt-3 flex max-h-44 flex-wrap gap-2 overflow-y-auto pr-1">
-                      {skillsConfig.map((skill) => {
-                        const isSelected = tags.includes(skill.name);
-                        const disabled = !isSelected && tags.length >= 3;
-                        return (
-                          <button
-                            key={skill.name}
-                            type="button"
-                            disabled={disabled}
-                            onClick={() => setTags(isSelected ? tags.filter((tag) => tag !== skill.name) : [...tags, skill.name])}
-                            className={`rounded-full px-3.5 py-1.5 text-[13px] transition ${
-                              isSelected ? "bg-[var(--btn-primary-bg)] font-medium text-[var(--btn-primary-fg)]" : "bg-dark-tertiary text-fg-secondary hover:text-fg"
-                            } ${disabled ? "cursor-not-allowed opacity-40" : ""}`}
-                          >
-                            {skill.name}
-                          </button>
-                        );
-                      })}
+                    <div className="mt-3">
+                      <SkillPicker selected={tags} max={3} onChange={setTags} listClassName="max-h-56" />
                     </div>
                   </div>
                 </div>

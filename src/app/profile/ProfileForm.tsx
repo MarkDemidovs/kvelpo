@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { UserButton, useUser } from "@clerk/nextjs";
 import { deleteAccountAction } from "~/app/actions/delete-account";
-import skillsConfig from "~/data/skills.json";
+import SkillPicker from "~/app/_components/SkillPicker";
 import { ProfileFormSkeleton } from "~/app/_components/Skeleton";
 import ExperienceSection from "./ExperienceSection";
 import { ProfilePreviewCard, ProfilePreviewFull, type PreviewProfile } from "./ProfilePreview";
@@ -40,7 +40,6 @@ export default function ProfileForm() {
   const [membership, setMembership] = useState<MembershipType>("free");
   const [skills, setSkills] = useState<string[]>([]);
   const [expanded, setExpanded] = useState(false);
-  const [skillQuery, setSkillQuery] = useState("");
   const [link1, setLink1] = useState("");
   const [link2, setLink2] = useState("");
   const [link3, setLink3] = useState("");
@@ -133,11 +132,6 @@ export default function ProfileForm() {
       setDeletePending(false);
     }
   };
-
-  const normalizedQuery = skillQuery.trim().toLowerCase();
-  const filteredSkills = normalizedQuery
-    ? skillsConfig.filter((skill) => skill.name.toLowerCase().includes(normalizedQuery))
-    : skillsConfig;
 
   if (loading) {
     return <ProfileFormSkeleton />;
@@ -260,52 +254,7 @@ export default function ProfileForm() {
 
           {expanded ? (
             <div className="mt-3">
-              <input
-                type="search"
-                value={skillQuery}
-                onChange={(event) => setSkillQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  // Enter would otherwise submit the whole profile form.
-                  if (event.key === "Enter") event.preventDefault();
-                }}
-                placeholder="Search skills..."
-                aria-label="Search skills"
-                className={`${fieldClass} !mt-0`}
-              />
-              {filteredSkills.length === 0 ? (
-                <p className="pt-4 text-sm text-dark-muted">No skills match &quot;{skillQuery.trim()}&quot;.</p>
-              ) : null}
-              <div className="flex flex-wrap gap-2 pt-3">
-                {filteredSkills.map((skill) => {
-                  const isSelected = skills.includes(skill.name);
-                  const disabled = !isSelected && skills.length >= 15;
-
-                  return (
-                    <button
-                      key={skill.name}
-                      type="button"
-                      onClick={() => {
-                        if (isSelected) {
-                          setSkills(skills.filter((name) => name !== skill.name));
-                          return;
-                        }
-                        if (skills.length < 15) {
-                          setSkills([...skills, skill.name]);
-                        }
-                      }}
-                      disabled={disabled}
-                      aria-pressed={isSelected}
-                      className={`rounded-full px-3.5 py-1.5 text-[13px] font-medium transition ${
-                        isSelected
-                          ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]"
-                          : "bg-dark-tertiary text-fg hover:bg-dark-secondary"
-                      } ${disabled ? "cursor-not-allowed opacity-50" : ""}`}
-                    >
-                      {skill.name}
-                    </button>
-                  );
-                })}
-              </div>
+              <SkillPicker selected={skills} max={15} onChange={setSkills} />
 
               {skills.length >= 15 ? (
                 <p className="mt-4 text-sm text-danger">Max 15 skills selected. Remove one to add another.</p>

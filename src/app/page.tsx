@@ -13,7 +13,7 @@ import { useLang } from './_components/LangProvider';
 import { ProjectCardSkeletonGrid } from './_components/Skeleton';
 import { PROJECT_CATEGORIES, type ProjectCategory } from '~/lib/categories';
 import { isPro } from '~/lib/membership';
-import skillsConfig from '~/data/skills.json';
+import { SKILL_GROUPS } from '~/lib/skills';
 
 interface Project {
   id: number;
@@ -371,8 +371,12 @@ function HomeFeedContent() {
                 className="cursor-pointer rounded-full border border-dark-subtle bg-dark-primary px-4 py-2 text-[13px] text-fg outline-none focus:border-accent-blue"
               >
                 <option value="">Any skill</option>
-                {skillsConfig.map((item) => (
-                  <option key={item.name} value={item.name}>{item.name}</option>
+                {SKILL_GROUPS.map((group) => (
+                  <optgroup key={group.category} label={group.category}>
+                    {group.skills.map((item) => (
+                      <option key={item.name} value={item.name}>{item.name}</option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
               <input

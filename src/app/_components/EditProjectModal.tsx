@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import skillsConfig from "~/data/skills.json";
+import SkillPicker from "./SkillPicker";
 import { PROJECT_CATEGORIES, isProjectCategory, type ProjectCategory } from "~/lib/categories";
 
 export interface EditableProject {
@@ -129,22 +129,8 @@ export default function EditProjectModal({ project, onClose, onSaved }: { projec
               <p className="text-sm font-medium text-fg">Skills people need</p>
               <span className="text-xs text-dark-muted">{tags.length} / 3</span>
             </div>
-            <div className="mt-3 flex max-h-44 flex-wrap gap-2 overflow-y-auto pr-1">
-              {skillsConfig.map((skill) => {
-                const selected = tags.includes(skill.name);
-                const disabled = !selected && tags.length >= 3;
-                return (
-                  <button
-                    key={skill.name}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => setTags(selected ? tags.filter((tag) => tag !== skill.name) : [...tags, skill.name])}
-                    className={`rounded-full px-3.5 py-1.5 text-[13px] transition ${selected ? "bg-[var(--btn-primary-bg)] font-medium text-[var(--btn-primary-fg)]" : "bg-dark-tertiary text-fg-secondary hover:text-fg"} ${disabled ? "cursor-not-allowed opacity-40" : ""}`}
-                  >
-                    {skill.name}
-                  </button>
-                );
-              })}
+            <div className="mt-3">
+              <SkillPicker selected={tags} max={3} onChange={setTags} listClassName="max-h-56" />
             </div>
           </div>
 
