@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
-import { SubscriptionSkeleton } from "~/app/_components/Skeleton";
+import BoostModal from "~/app/_components/BoostModal";
+import SignInRequired from "~/app/_components/SignInRequired";
 import CheckoutConfirmDialog from "~/app/_components/CheckoutConfirmDialog";
 import type { CheckoutConfirmation } from "~/app/_components/CheckoutConsents";
 import { useLang, useT } from "~/app/_components/LangProvider";
@@ -12,11 +13,12 @@ import WithdrawContract from "~/app/_components/WithdrawContract";
 import { fill } from "~/lib/i18n";
 import { normalizeMembership, type Membership } from "~/lib/membership";
 import {
+  BOOST_OPTIONS,
   formatPrice,
+  type BoostDays,
   PRICING,
   PRO_YEARLY_PER_MONTH,
   PRO_YEARLY_SAVINGS,
-  PRO_YEARLY_SAVINGS_PERCENT,
 } from "~/lib/pricing";
 
 type Billing = "monthly" | "yearly";
@@ -56,32 +58,16 @@ const PRICE_PRO_MONTHLY = process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO_MONTHLY ?? pr
 const PRICE_PRO_YEARLY = process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO_YEARLY;
 const BOOST_AVAILABLE = Boolean(process.env.NEXT_PUBLIC_STRIPE_PRICE_BOOST);
 
-const Check = () => (
-  <svg className="mt-0.5 h-4 w-4 shrink-0 text-success" fill="none" stroke="currentColor" strokeWidth={2.4} viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
+/** A new Pro subscription waiting for the confirmation window. */
+type PendingPro = { cycle: Billing; priceId: string };
 
-function Features({ items }: { items: string[] }) {
-  return (
-    <ul className="space-y-2.5 text-sm text-fg">
-      {items.map((item) => (
-        <li key={item} className="flex gap-2.5">
-          <Check />
-          {item}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-
-type PendingPurchase =
-  | { kind: "pro"; cycle: Billing; priceId: string }
-  | { kind: "boost"; project: OwnProject };
+// The 14-day length only shows once its Stripe price is configured.
+const BOOST_LENGTHS = BOOST_OPTIONS.filter((option) => option.days === BOOST_OPTIONS[0].days || Boolean(process.env.NEXT_PUBLIC_STRIPE_PRICE_BOOST_14));
+const MAX_LINES = 8;
+const LINE_COLORS = ["var(--blue)", "var(--coral)", "var(--yellow)", "var(--sky)", "var(--block-navy)"];
 
 function SubscriptionPageContent() {
-  const { isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useAuth();
   const t = useT();
   const lang = useLang();
   const formatDate = (date: Date | null) =>
@@ -100,7 +86,10 @@ function SubscriptionPageContent() {
   const [subscriptionEnd, setSubscriptionEnd] = useState<Date | null>(null);
   const [boostPickerOpen, setBoostPickerOpen] = useState(false);
   const [ownProjects, setOwnProjects] = useState<OwnProject[] | null>(null);
-  const [pending, setPending] = useState<PendingPurchase | null>(null);
+  const [pending, setPending] = useState<PendingPro | null>(null);
+  const [lines, setLines] = useState<number>(PRICING.freeProjects + 1);
+  const [boostDays, setBoostDays] = useState<BoostDays>(BOOST_OPTIONS[0].days);
+  const [boosting, setBoosting] = useState<OwnProject | null>(null);
 
   // Current cycle, inferred from the length of the current billing period.
   const currentCycle: Billing | null = useMemo(() => {
@@ -221,16 +210,12 @@ function SubscriptionPageContent() {
       return;
     }
     setError(null);
-    setPending({ kind: "pro", cycle, priceId });
+    setPending({ cycle, priceId });
   };
 
   const confirmPurchase = (confirmation: CheckoutConfirmation) => {
     if (!pending) return;
-    if (pending.kind === "pro") {
-      void postCheckout({ priceId: pending.priceId, confirm: confirmation });
-    } else {
-      void postCheckout({ type: "boost", projectId: pending.project.id, confirm: confirmation });
-    }
+    void postCheckout({ priceId: pending.priceId, confirm: confirmation });
   };
 
   const openBoostPicker = async () => {
@@ -271,378 +256,218 @@ function SubscriptionPageContent() {
     }
   };
 
-  if (!isSignedIn) {
-    return (
-      <div className="mx-auto max-w-4xl px-4 py-8">
-        <div className="card-raised p-10 text-center">
-          <h1 className="text-2xl font-semibold text-fg mb-4">{t("memSignInTitle")}</h1>
-          <p className="text-fg-secondary">{t("memSignInBody")}</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (pageLoading) {
-    return <SubscriptionSkeleton />;
+  if (isLoaded && !isSignedIn) {
+    return <SignInRequired title={t("memSignInTitle")} message={t("memSignInBody")} />;
   }
 
   const isPro = membership === "pro";
-  const proPrice = billing === "yearly" ? PRICING.proYearly : PRICING.proMonthly;
-  const proSelectedIsCurrent = isPro && currentCycle === billing;
-  const periodWord = billing === "yearly" ? t("periodYear") : t("periodMonth");
+  const needsPro = lines > PRICING.freeProjects;
+  const yearly = billing === "yearly";
+  const periodWord = yearly ? t("periodYear") : t("periodMonth");
+  const isCurrent = needsPro ? isPro && currentCycle === billing : !isPro;
+  const planTitle = needsPro ? `Pro, ${formatPrice(yearly ? PRICING.proYearly : PRICING.proMonthly)} ${periodWord}` : fill(t("mbFree"), { price: formatPrice(0) });
+  const planNote = needsPro
+    ? `${fill(t("mbNeedsPro"), { n: lines })} ${yearly
+        ? fill(t("proYearlyNote"), { perMonth: formatPrice(PRO_YEARLY_PER_MONTH), saving: formatPrice(PRO_YEARLY_SAVINGS) })
+        : fill(t("proMonthlyNote"), { yearly: formatPrice(PRICING.proYearly), perMonth: formatPrice(PRO_YEARLY_PER_MONTH) }).replace(/^\p{Ll}/u, (letter) => letter.toUpperCase()) + "."}`
+    : t(lines === 1 ? "mbFreeOne" : "mbFreeTwo");
+  const planButton = needsPro
+    ? isCurrent
+      ? t("yourCurrentPlan")
+      : isPro
+        ? t(yearly ? "billingSwitchYearly" : "billingSwitchMonthly")
+        : t("upgradePro")
+    : isPro
+      ? t("switchToFree")
+      : t("currentPlan");
+  const choosePlan = () => (needsPro ? startProCheckout(billing) : void openBillingPortal());
+  const comparison = [
+    [t("mbRowProjects"), fill(t("mbRowProjectsFree"), { n: PRICING.freeProjects }), t("mbRowProjectsPro")],
+    [t("mbRowViews"), t("mbRowViewsFree"), t("mbRowViewsPro")],
+    [t("mbRowPlace"), t("mbRowPlaceFree"), t("mbRowPlacePro")],
+    [t("mbRowFilters"), t("mbRowFiltersFree"), t("mbRowFiltersPro")],
+    [t("mbRowSupport"), t("mbRowSupportFree"), t("mbRowSupportPro")],
+    [t("mbRowBadge"), t("mbNo"), t("mbYes")],
+  ];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 pt-20">
-      <Link href="/settings" className="inline-flex items-center gap-1.5 text-sm text-fg-secondary hover:text-fg">
-        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden="true">
-          <line x1="19" y1="12" x2="5" y2="12" strokeLinecap="round" />
-          <polyline points="12 19 5 12 12 5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        {t("memBack")}
-      </Link>
-
-      <section className="text-center">
-        <p className="label-eyebrow justify-center">{t("memEyebrow")}</p>
-        <h1 className="mt-3 text-4xl font-bold tracking-tight text-fg">{t("memTitle")}</h1>
-        <p className="mx-auto mt-3 max-w-xl text-[15px] text-fg-secondary">{t("memSub")}</p>
-
-        <div role="radiogroup" aria-label={t("billingPeriod")} className="mt-6 inline-flex rounded-full bg-dark-tertiary p-1">
-          {(["monthly", "yearly"] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={billing === option}
-              onClick={() => setBilling(option)}
-              className={`flex items-center gap-2 rounded-full px-5 py-2 text-sm font-medium transition ${
-                billing === option ? "bg-dark-primary text-fg shadow-sm" : "text-fg-secondary hover:text-fg"
-              }`}
-            >
-              {option === "monthly" ? t("billingMonthly") : t("billingYearly")}
-              {option === "yearly" ? (
-                <span className="rounded-full bg-success-bg px-2 py-0.5 text-[11px] font-semibold text-success">
-                  {fill(t("save"), { pct: PRO_YEARLY_SAVINGS_PERCENT })}
-                </span>
-              ) : null}
-            </button>
-          ))}
+    <>
+      <div className="wrap pb-24 pt-11">
+        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
+          <h1 className="h1 max-w-[860px]">{t("mbTitle")}</h1>
+          <div role="group" aria-label={t("billingPeriod")} className="chips">
+            {(["monthly", "yearly"] as const).map((option) => (
+              <button key={option} type="button" aria-pressed={billing === option} onClick={() => setBilling(option)} className="chip">
+                {option === "monthly" ? t("billingMonthly") : t("billingYearly")}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {isPro ? (
-          <div className="mt-5">
-            <button
-              type="button"
-              onClick={() => void openBillingPortal()}
-              disabled={portalLoading}
-              className="btn-secondary !px-5 !py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {portalLoading ? t("opening") : t("manageBilling")}
-            </button>
+        {sessionStatus ? (
+          <div role="status" className="panel mt-8">
+            <p className="h4">{boostApplied ? t("boostedTitle") : t("checkoutDone")}</p>
+            <p className="mt-2 text-fg-secondary">{boostApplied ? t("mbBoostDone") : t("checkoutOk")}</p>
+            <dl className="mt-4 flex flex-wrap gap-x-12 gap-y-3">
+              <Fact label={t("paymentStatus")} value={sessionStatus.payment_status ?? t("unknown")} />
+              {!boostApplied ? <Fact label={t("subscriptionStatus")} value={sessionStatus.subscription?.status ?? t("pending")} /> : null}
+              <Fact label={t("email")} value={sessionStatus.customer_email ?? t("unknown")} />
+            </dl>
+          </div>
+        ) : sessionError ? (
+          <div role="alert" className="alert mt-8">
+            <p className="font-bold">{t("verifyFailed")}</p>
+            <p className="mt-1">{sessionError}</p>
           </div>
         ) : null}
-      </section>
 
-      {sessionStatus ? (
-        <div className="rounded-2xl bg-success-bg p-5 text-fg">
-          <p className="text-sm font-semibold">
-            {boostApplied ? t("boostedTitle") : t("checkoutDone")}
-          </p>
-          <p className="mt-2 text-sm text-fg-secondary">
-            {boostApplied
-              ? fill(t("boostedBody"), { days: PRICING.boostDays })
-              : t("checkoutOk")}
-          </p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-3">
-            <div>
-              <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">{t("paymentStatus")}</p>
-              <p className="mt-1 font-medium">{sessionStatus.payment_status ?? t("unknown")}</p>
+        <div aria-hidden="true" className="mt-11 flex h-[250px] flex-col justify-end gap-[5px]">
+          {Array.from({ length: lines }, (_, index) => <span key={index} className="block h-6" style={{ background: LINE_COLORS[index % LINE_COLORS.length] }} />)}
+        </div>
+        <input type="range" min={1} max={MAX_LINES} step={1} value={lines} onChange={(event) => setLines(Number(event.target.value))} aria-label={t("mbSlider")} className="mt-3.5 h-11 w-full accent-blue" />
+
+        <div className="mt-[18px] flex flex-wrap items-start justify-between gap-x-10 gap-y-6">
+          <div aria-live="polite">
+            <h2 className="text-[clamp(38px,6vw,84px)] font-bold leading-none tracking-[-0.045em] [font-stretch:114%]">{planTitle}</h2>
+            <p className="lead-lg mt-3.5 max-w-[560px]">{planNote}</p>
+          </div>
+          <button type="button" onClick={choosePlan} disabled={pageLoading || loading || portalLoading || isCurrent} className="btn btn-blue btn-lg">{planButton}</button>
+        </div>
+        {error && !pending ? <p role="alert" className="alert mt-6">{error}</p> : null}
+
+        {isPro ? (
+          <section className="mt-16 flex flex-wrap items-start gap-x-20 gap-y-12">
+            <div className="flex-[1_1_360px]">
+              <h2 className="h2-sm">{t("yourPro")}</h2>
+              <dl className="mb-6 mt-4 flex flex-wrap gap-x-12 gap-y-3">
+                {subscriptionStart ? <Fact label={t("started")} value={formatDate(subscriptionStart) ?? ""} /> : null}
+                {subscriptionEnd ? <Fact label={t("renews")} value={formatDate(subscriptionEnd) ?? ""} /> : null}
+                {daysUntilRenewal !== null ? <Fact label={t("daysLeft")} value={String(daysUntilRenewal)} /> : null}
+              </dl>
+              <button type="button" onClick={() => void openBillingPortal()} disabled={portalLoading} className="btn btn-soft">{portalLoading ? t("opening") : t("manageBilling")}</button>
             </div>
-            {!boostApplied ? (
-              <div>
-                <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">{t("subscriptionStatus")}</p>
-                <p className="mt-1 font-medium">{sessionStatus.subscription?.status ?? t("pending")}</p>
-              </div>
-            ) : null}
-            <div>
-              <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">{t("email")}</p>
-              <p className="mt-1 font-medium">{sessionStatus.customer_email ?? t("unknown")}</p>
-            </div>
-          </div>
+            <div className="flex-[1_1_420px]"><WithdrawContract /></div>
+          </section>
+        ) : null}
+
+        <h2 className="h2 mb-4 mt-24">{t("mbTable")}</h2>
+        <table className="w-full border-separate border-spacing-0 text-left align-top text-[19px] leading-[1.4] max-md:text-[16px]">
+          <thead>
+            <tr>
+              <td className="w-[32%] border-b border-dark-subtle" />
+              <th scope="col" className="w-[32%] border-b border-dark-subtle py-5 pr-4 font-bold">Free</th>
+              <th scope="col" className="w-[36%] border-b border-dark-subtle py-5 font-bold text-accent-blue">Pro</th>
+            </tr>
+          </thead>
+          <tbody>
+            {comparison.map(([label, free, pro]) => (
+              <tr key={label}>
+                <th scope="row" className="border-b border-dark-subtle py-5 pr-4 align-top font-[650]">{label}</th>
+                <td className="border-b border-dark-subtle py-5 pr-4 align-top text-fg-secondary">{free}</td>
+                <td className="border-b border-dark-subtle py-5 align-top font-[650]">{pro}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <section className="band py-24">
+        <div className="wrap">
+          <h2 className="h2">{t("mbBoostTitle")}</h2>
+          <p className="lead mb-9 mt-4 max-w-[580px] !text-[#C6CFE6]">{t("mbBoostBody")}</p>
         </div>
-      ) : sessionError ? (
-        <div className="rounded-2xl bg-danger-bg p-5 text-danger">
-          <p className="font-semibold">{t("verifyFailed")}</p>
-          <p className="mt-2 text-sm">{sessionError}</p>
+        <div role="group" aria-label={t("bmLength")} className="grid gap-2">
+          {BOOST_LENGTHS.map((option) => {
+            const on = option.days === boostDays;
+            return (
+              <button
+                key={option.days}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setBoostDays(option.days)}
+                className={`min-h-24 min-w-[250px] border-[3px] border-l-0 border-yellow pl-[clamp(18px,4.17vw,60px)] pr-6 text-left text-[26px] font-bold [font-stretch:112%] ${option.days === PRICING.boostLongDays ? "w-full border-r-0" : "w-1/2"} ${on ? "bg-yellow text-navy" : "text-white"}`}
+              >
+                {fill(t("bmDays"), { n: option.days })}, {formatPrice(option.price)}
+              </button>
+            );
+          })}
         </div>
-      ) : null}
-
-      {isPro && (subscriptionStart ?? subscriptionEnd) ? (
-        <div className="rounded-2xl border border-dark-subtle bg-dark-card p-5 text-fg">
-          <p className="text-sm font-semibold">{t("yourPro")}</p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            {subscriptionStart ? (
-              <div>
-                <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">{t("started")}</p>
-                <p className="mt-1 font-medium">{formatDate(subscriptionStart)}</p>
-              </div>
-            ) : null}
-            {subscriptionEnd ? (
-              <div>
-                <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">{t("renews")}</p>
-                <p className="mt-1 font-medium">{formatDate(subscriptionEnd)}</p>
-              </div>
-            ) : null}
-            {daysUntilRenewal !== null ? (
-              <div>
-                <p className="text-xs uppercase tracking-[0.16em] text-dark-muted">{t("daysLeft")}</p>
-                <p className="mt-1 text-lg font-medium">{daysUntilRenewal}</p>
-              </div>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      {isPro ? <WithdrawContract /> : null}
-
-      {error && !pending ? <div className="rounded-2xl bg-danger-bg p-4 text-sm text-danger">{error}</div> : null}
-
-      <section className="grid items-stretch gap-5 md:grid-cols-3">
-        {/* Free */}
-        <div className="card-raised !transform-none flex flex-col gap-5 p-6">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-fg">Free</h2>
-            {!isPro ? (
-              <span className="rounded-full bg-success-bg px-3 py-1 text-[11px] font-semibold text-success">{t("yourPlan")}</span>
-            ) : null}
-          </div>
-          <div>
-            <p className="text-[40px] font-bold leading-none text-fg">
-              {PRICING.currencySymbol}0 <span className="text-sm font-normal text-fg-secondary">{periodWord}</span>
-            </p>
-            <p className="mt-2 text-xs text-dark-muted">{t("freeForever")}</p>
-          </div>
-          <p className="text-sm text-fg-secondary">{t("freeBlurb")}</p>
-          {isPro ? (
-            <button
-              type="button"
-              onClick={() => void openBillingPortal()}
-              disabled={portalLoading}
-              className="btn-secondary w-full disabled:opacity-50"
-            >
-              {t("switchToFree")}
-            </button>
+        <div className="wrap pt-[30px]">
+          {!boostPickerOpen ? (
+            <button type="button" onClick={() => void openBoostPicker()} disabled={!BOOST_AVAILABLE} className="btn btn-white">{BOOST_AVAILABLE ? t("boostBtn") : t("comingSoon")}</button>
           ) : (
-            <button type="button" disabled className="btn-secondary w-full cursor-default opacity-70">
-              {t("currentPlan")}
-            </button>
+            <>
+              <h3 className="h4">{t("pickerTitle")}</h3>
+              {ownProjects === null ? (
+                <p className="mt-3">{t("pickerLoading")}</p>
+              ) : ownProjects.length === 0 ? (
+                <p className="mt-3">{t("pickerNone")} <Link href="/new" className="font-[650] underline underline-offset-4">{t("pickerPost")}</Link></p>
+              ) : (
+                <ul className="mt-3 max-w-[760px]">
+                  {ownProjects.map((project) => (
+                    <li key={project.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-white/25 py-4">
+                      <span className="min-w-0 flex-1">
+                        <strong className="block text-[19px] [overflow-wrap:anywhere]">{project.name}</strong>
+                        <span className="text-[17px] text-[#C6CFE6]">
+                          {!project.isPublic
+                            ? t("pickerPrivate")
+                            : project.featured && project.boostedUntil
+                              ? fill(t("pickerBoostedUntil"), { date: formatDate(new Date(project.boostedUntil)) ?? "" })
+                              : t("pickerNotBoosted")}
+                        </span>
+                      </span>
+                      <button type="button" disabled={!project.isPublic} onClick={() => setBoosting(project)} className="btn btn-white">{t("boostShort")}</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
-          <div className="h-px bg-dark-subtle" />
-          <Features
-            items={[
-              fill(t("freeF1"), { n: PRICING.freeProjects }),
-              t("freeF2"),
-              t("freeF3"),
-              t("freeF4"),
-              t("freeF5"),
-            ]}
-          />
-        </div>
-
-        {/* Pro */}
-        <div className="relative flex flex-col gap-5 rounded-2xl border-2 border-[var(--btn-primary-bg)] bg-dark-card p-6 shadow-[var(--shadow-card)]">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-fg">Pro</h2>
-            <span className="rounded-full bg-accent-blue/12 px-3 py-1 text-[11px] font-semibold text-accent-blue">{t("recommended")}</span>
-          </div>
-          <div>
-            <p className="text-[40px] font-bold leading-none text-fg">
-              {formatPrice(proPrice)} <span className="text-sm font-normal text-fg-secondary">{periodWord}</span>
-            </p>
-            <p className="mt-2 text-xs font-medium text-success">
-              {billing === "yearly"
-                ? fill(t("proYearlyNote"), { perMonth: formatPrice(PRO_YEARLY_PER_MONTH), saving: formatPrice(PRO_YEARLY_SAVINGS) })
-                : fill(t("proMonthlyNote"), { yearly: formatPrice(PRICING.proYearly), perMonth: formatPrice(PRO_YEARLY_PER_MONTH) })}
-            </p>
-          </div>
-          <p className="text-sm text-fg-secondary">{t("proBlurb")}</p>
-          <button
-            type="button"
-            onClick={() => startProCheckout(billing)}
-            disabled={loading || proSelectedIsCurrent}
-            className={
-              proSelectedIsCurrent
-                ? "btn-secondary w-full cursor-default"
-                : "btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50"
-            }
-          >
-            {proSelectedIsCurrent
-              ? t("yourCurrentPlan")
-              : isPro
-                ? t(billing === "yearly" ? "billingSwitchYearly" : "billingSwitchMonthly")
-                : t("upgradePro")}
-          </button>
-          <div className="h-px bg-dark-subtle" />
-          <Features
-            items={[t("proF1"), t("proF2"), t("proF3"), t("proF4"), t("proF5"), t("proF6")]}
-          />
-        </div>
-
-        {/* Boost */}
-        <div className="card-raised !transform-none flex flex-col gap-5 p-6">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-1.5 text-base font-semibold text-fg">
-              <svg className="h-4 w-4 text-accent-blue" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
-              </svg>
-              Boost
-            </h2>
-            <span className="rounded-full bg-dark-tertiary px-3 py-1 text-[11px] font-semibold text-fg-secondary">{t("oneTime")}</span>
-          </div>
-          <div>
-            <p className="text-[40px] font-bold leading-none text-fg">
-              {formatPrice(PRICING.boost)} <span className="text-sm font-normal text-fg-secondary">{t("perProject")}</span>
-            </p>
-            <p className="mt-2 text-xs text-dark-muted">{t("boostPriceNote")}</p>
-          </div>
-          <p className="text-sm text-fg-secondary">{fill(t("boostBlurb"), { days: PRICING.boostDays })}</p>
-          <button
-            type="button"
-            onClick={() => void openBoostPicker()}
-            disabled={!BOOST_AVAILABLE || loading}
-            className="btn-secondary w-full disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {BOOST_AVAILABLE ? t("boostBtn") : t("comingSoon")}
-          </button>
-          <div className="h-px bg-dark-subtle" />
-          <Features
-            items={[
-              fill(t("boostF1"), { days: PRICING.boostDays }),
-              t("boostF2"),
-              t("boostF3"),
-              t("boostF4"),
-            ]}
-          />
         </div>
       </section>
 
-      {boostPickerOpen ? (
-        <section className="card-raised !transform-none p-6">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold text-fg">{t("pickerTitle")}</h2>
-              <p className="mt-1 text-sm text-fg-secondary">
-                {fill(t("pickerBody"), { price: formatPrice(PRICING.boost), days: PRICING.boostDays })}
-              </p>
-            </div>
-            <button type="button" onClick={() => setBoostPickerOpen(false)} className="text-sm font-semibold text-fg-secondary hover:text-fg">
-              {t("close")}
-            </button>
-          </div>
-
-          <div className="mt-4 space-y-2">
-            {ownProjects === null ? (
-              <p className="text-sm text-fg-secondary">{t("pickerLoading")}</p>
-            ) : ownProjects.length === 0 ? (
-              <p className="text-sm text-fg-secondary">
-                {t("pickerNone")}{" "}
-                <Link href="/?create=true" className="font-semibold text-accent-blue hover:underline">
-                  {t("pickerPost")}
-                </Link>
-              </p>
-            ) : (
-              ownProjects.map((project) => (
-                <div
-                  key={project.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-dark-subtle bg-dark-tertiary px-4 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-fg">{project.name}</p>
-                    <p className="text-xs text-dark-muted">
-                      {!project.isPublic
-                        ? t("pickerPrivate")
-                        : project.featured && project.boostedUntil
-                          ? fill(t("pickerBoostedUntil"), { date: formatDate(new Date(project.boostedUntil)) ?? "" })
-                          : t("pickerNotBoosted")}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={!project.isPublic || loading}
-                    onClick={() => {
-                      setError(null);
-                      setPending({ kind: "boost", project });
-                    }}
-                    className="btn-primary !px-4 !py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {t("boostShort")}
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-      ) : null}
-
-      <section className="rounded-2xl bg-dark-secondary p-6">
-        <div className="grid gap-6 sm:grid-cols-3">
-          {[
-            { title: t("info1Title"), body: t("info1Body") },
-            { title: t("info2Title"), body: t("info2Body") },
-            { title: t("info3Title"), body: t("info3Body") },
-          ].map((item) => (
-            <div key={item.title}>
-              <p className="text-sm font-semibold text-fg">{item.title}</p>
-              <p className="mt-1.5 text-sm text-fg-secondary">{item.body}</p>
-            </div>
-          ))}
+      <div className="wrap py-11">
+        <div className="mx-auto max-w-[76ch] space-y-2 text-center">
+          <p className="small">{t("priceTerms")} {t("proPriorityNote")}</p>
+          <p className="small">{t("info3Body")}</p>
+          <p className="small"><Link href={lang === "lv" ? "/lv/withdrawal" : "/withdrawal"} className="link-inline">{t("wdTitle")}</Link></p>
         </div>
-        <p className="mt-6 text-xs leading-relaxed text-dark-muted">{t("priceTerms")}</p>
-        <p className="mt-2 text-xs leading-relaxed text-dark-muted">{t("proPriorityNote")}</p>
-        <p className="mt-2 text-xs">
-          <Link href={lang === "lv" ? "/lv/withdrawal" : "/withdrawal"} className="text-accent-blue hover:underline">
-            {t("wdTitle")}
-          </Link>
-        </p>
-      </section>
+      </div>
+
+      {boosting ? <BoostModal project={boosting} initialDays={boostDays} onClose={() => setBoosting(null)} /> : null}
 
       {pending ? (
         <CheckoutConfirmDialog
-          kind={pending.kind}
-          title={
-            pending.kind === "pro"
-              ? t("coTitlePro")
-              : fill(t("coTitleBoost"), { name: pending.project.name })
-          }
-          priceLine={
-            pending.kind === "pro"
-              ? fill(t("coPricePro"), {
-                  price: formatPrice(pending.cycle === "yearly" ? PRICING.proYearly : PRICING.proMonthly),
-                  period: pending.cycle === "yearly" ? t("periodYear") : t("periodMonth"),
-                })
-              : fill(t("coPriceBoost"), { price: formatPrice(PRICING.boost) })
-          }
-          detailLines={
-            pending.kind === "pro"
-              ? [
-                  fill(t("coRenewal"), { period: pending.cycle === "yearly" ? t("coRenewalYear") : t("coRenewalMonth") }),
-                  t("coWithdrawalPro"),
-                ]
-              : [fill(t("coBoostNote"), { days: PRICING.boostDays })]
-          }
+          kind="pro"
+          title={t("coTitlePro")}
+          priceLine={fill(t("coPricePro"), {
+            price: formatPrice(pending.cycle === "yearly" ? PRICING.proYearly : PRICING.proMonthly),
+            period: pending.cycle === "yearly" ? t("periodYear") : t("periodMonth"),
+          })}
+          detailLines={[fill(t("coRenewal"), { period: pending.cycle === "yearly" ? t("coRenewalYear") : t("coRenewalMonth") }), t("coWithdrawalPro")]}
           busy={loading}
           error={error}
           onConfirm={confirmPurchase}
           onClose={() => setPending(null)}
         />
       ) : null}
+    </>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="small">{label}</dt>
+      <dd className="mt-0.5 text-[19px] font-[650] [overflow-wrap:anywhere]">{value}</dd>
     </div>
   );
 }
 
 export default function SubscriptionPage() {
   return (
-    <main className="bg-dark-primary">
-      <Suspense fallback={<div className="p-10 text-center text-fg">…</div>}>
+    <main>
+      <Suspense fallback={<div className="min-h-[70vh]" />}>
         <SubscriptionPageContent />
       </Suspense>
     </main>

@@ -9,8 +9,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/lv/privacy", languages: { lv: "/lv/privacy", en: "/privacy" } },
 };
 
-const h2 = "text-xl font-semibold text-fg mb-4";
-const h3 = "font-semibold text-fg mb-2";
+const h2 = "h4 mb-3";
+const h3 = "mb-2 font-[650] text-fg";
 const th = "px-3 py-2 text-left font-semibold text-fg";
 const td = "px-3 py-2 align-top";
 
@@ -132,7 +132,7 @@ export default function PrivacyPageLv() {
                 <strong>Projektu skatījumu informācija.</strong> Mēs balstāmies uz leģitīmajām interesēm: projektu īpašnieki pamatoti vēlas zināt, kas interesējas par viņu projektu, lai varētu sazināties, un mēs reģistrējam tikai nepieciešamo (projektu, dienu un to, kas skatījies, vai, ja pārlūkojat privāti, tikai jūsu pirmo prasmi). Jums ir tiesības iebilst (8. punkts). Ja iestatījumos ieslēdzat <strong>Pārlūkot privāti</strong>, īpašnieki nekad neredz jūsu vārdu vai profila saiti. Tas pēc noklusējuma ir izslēgts, izņemot kontus personām, kas norādījušas, ka tām nav 18 gadu; šiem kontiem tas ir ieslēgts. Tas attiecas uz skatījumiem, kas reģistrēti pēc ieslēgšanas.
               </p>
               <p>
-                <strong>Piekrišana.</strong> Mēs pašlaik nebalstāmies uz jūsu piekrišanu nevienai apstrādei. Ja kādreiz pievienosim neobligātās sīkdatnes vai līdzīgu, mēs vispirms pajautāsim, un jūs jebkurā laikā varat atsaukt piekrišanu <Link href="/consent" className="text-accent-blue hover:underline">Privātuma izvēļu lapā</Link> tikpat viegli, kā to devāt. Atsaukšana neietekmē apstrādes likumīgumu pirms atsaukuma.
+                <strong>Piekrišana.</strong> Mēs pašlaik nebalstāmies uz jūsu piekrišanu nevienai apstrādei. Ja kādreiz pievienosim neobligātās sīkdatnes vai līdzīgu, mēs vispirms pajautāsim, un jūs jebkurā laikā varat atsaukt piekrišanu <Link href="/consent" className="link-inline">Privātuma izvēļu lapā</Link> tikpat viegli, kā to devāt. Atsaukšana neietekmē apstrādes likumīgumu pirms atsaukuma.
               </p>
             </div>
           </section>
@@ -143,7 +143,7 @@ export default function PrivacyPageLv() {
               <p>Mēs kopīgojam jūsu datus tikai ar pakalpojumu sniedzējiem, kas palīdz mums darbināt kvelpo (mūsu apstrādātājiem), un mēs tos nepārdodam:</p>
               <ul className="list-disc pl-5 space-y-2">
                 <li><strong>Clerk, Inc.</strong> (ASV): pierakstīšanās un kontu pārvaldība. Clerk glabā jūsu konta un pierakstīšanās datus (e-pasta adrese, vārds, profila attēls, pierakstīšanās veids). Jūsu biogrāfija, prasmes, saites un darba pieredze tiek glabātas mūsu pašu datubāzē, nevis Clerk. Kad dzēšat savu kontu, mēs dzēšam jūs arī Clerk.</li>
-                <li><strong>Stripe</strong> (Stripe Payments Europe, Ltd. Īrijā un Stripe, Inc. ASV): maksājumi par Pro abonementiem un Boost, atmaksas un kvītis. Stripe izmanto dažus datus arī saviem nolūkiem, piemēram, krāpšanas novēršanai un juridisko pienākumu pildīšanai, un šajā ziņā darbojas kā neatkarīgs pārzinis. Skatiet <a href="https://stripe.com/privacy" className="text-accent-blue hover:underline" target="_blank" rel="noreferrer">Stripe privātuma politiku</a>.</li>
+                <li><strong>Stripe</strong> (Stripe Payments Europe, Ltd. Īrijā un Stripe, Inc. ASV): maksājumi par Pro abonementiem un Boost, atmaksas un kvītis. Stripe izmanto dažus datus arī saviem nolūkiem, piemēram, krāpšanas novēršanai un juridisko pienākumu pildīšanai, un šajā ziņā darbojas kā neatkarīgs pārzinis. Skatiet <a href="https://stripe.com/privacy" className="link-inline" target="_blank" rel="noreferrer">Stripe privātuma politiku</a>.</li>
                 <li><strong>Vercel, Inc.</strong> (ASV): hostings. Mūsu lietotne darbojas Frankfurtē, Vācijā (ES); statiskie faili tiek piegādāti caur Vercel globālo tīklu.</li>
                 <li><strong>Neon, Inc.</strong> (ASV): datubāzes hostings. Mūsu datubāze darbojas Amazon Web Services ASV austrumu (N. Virdžīnijas) reģionā.</li>
                 <li><strong>Zoho</strong>: mūsu e-pasts. Zoho uztur mūsu e-pasta adreses (piemēram, {COMPANY.privacyEmail}), tāpēc tas apstrādā e-pastus, ko sūtāt mums, un e-pastus, ko sūtām jums, piemēram, pirkumu apstiprinājumus un moderācijas paziņojumus.</li>
@@ -165,7 +165,7 @@ export default function PrivacyPageLv() {
           <section>
             <h2 className={h2}>5. Kā tiek sakārtots Explore</h2>
             <p className="text-sm">
-              Projekti Explore tiek sakārtoti, vispirms rādot apmaksātos Boost, tad Pro dalībnieku publicēto projektu pirmās 30 dienas, tad jūsu izvēlēto secību (pēc noklusējuma jaunākie vispirms). Tādēļ jūsu konta veids tiek izmantots, lai sakārtotu to, ko redzat jūs un ko citi redz no jums. Mēs nepieņemam automatizētus lēmumus par personām ar juridiskām vai līdzīgi būtiskām sekām. Sīkāk skatiet <Link href="/lv/terms#explore-ordering" className="text-accent-blue hover:underline">Noteikumos</Link>.
+              Projekti Explore tiek sakārtoti, vispirms rādot apmaksātos Boost, tad Pro dalībnieku publicēto projektu pirmās 30 dienas, tad jūsu izvēlēto secību (pēc noklusējuma jaunākie vispirms). Tādēļ jūsu konta veids tiek izmantots, lai sakārtotu to, ko redzat jūs un ko citi redz no jums. Mēs nepieņemam automatizētus lēmumus par personām ar juridiskām vai līdzīgi būtiskām sekām. Sīkāk skatiet <Link href="/lv/terms#explore-ordering" className="link-inline">Noteikumos</Link>.
             </p>
           </section>
 
@@ -222,7 +222,7 @@ export default function PrivacyPageLv() {
                 <li><strong>Tiesības atsaukt piekrišanu:</strong> ja balstāmies uz jūsu piekrišanu, varat to atsaukt jebkurā laikā</li>
               </ul>
               <p className="mt-4">Šīs tiesības varat īstenot ar sava profila iestatījumiem vai rakstot uz {COMPANY.privacyEmail}. Mēs atbildam viena mēneša laikā. Iestatījumos jebkurā laikā varat ieslēgt <strong>Pārlūkot privāti</strong>, lai īpašnieki neredzētu jūsu vārdu, kad skatāties viņu projektus.</p>
-              <p><strong>Tiesības iesniegt sūdzību.</strong> Ja uzskatāt, ka mēs apstrādājam jūsu datus nelikumīgi, varat iesniegt sūdzību Latvijas uzraudzības iestādei: <a href={AUTHORITIES.dataProtection.url} className="text-accent-blue hover:underline" target="_blank" rel="noreferrer">Datu valsts inspekcijai</a>, {AUTHORITIES.dataProtection.url.replace("https://", "")}. Varat vērsties arī tās ES valsts uzraudzības iestādē, kurā dzīvojat vai strādājat.</p>
+              <p><strong>Tiesības iesniegt sūdzību.</strong> Ja uzskatāt, ka mēs apstrādājam jūsu datus nelikumīgi, varat iesniegt sūdzību Latvijas uzraudzības iestādei: <a href={AUTHORITIES.dataProtection.url} className="link-inline" target="_blank" rel="noreferrer">Datu valsts inspekcijai</a>, {AUTHORITIES.dataProtection.url.replace("https://", "")}. Varat vērsties arī tās ES valsts uzraudzības iestādē, kurā dzīvojat vai strādājat.</p>
             </div>
           </section>
 
@@ -234,7 +234,7 @@ export default function PrivacyPageLv() {
                 <li>autentifikācijai un sesijas pārvaldībai;</li>
                 <li>jūsu izvēļu, piemēram, motīva un valodas, atcerēšanās.</li>
               </ul>
-              <p>Mēs neizmantojam analītikas, reklāmas vai izsekošanas sīkdatnes. Lapu skatījumus skaitām anonīmi savos serveros, bez sīkdatnēm vai pārlūka krātuves (skatiet 2.3. punktu). Pilnu sarakstu skatiet mūsu <Link href="/lv/cookies" className="text-accent-blue hover:underline">Sīkdatņu politikā</Link>.</p>
+              <p>Mēs neizmantojam analītikas, reklāmas vai izsekošanas sīkdatnes. Lapu skatījumus skaitām anonīmi savos serveros, bez sīkdatnēm vai pārlūka krātuves (skatiet 2.3. punktu). Pilnu sarakstu skatiet mūsu <Link href="/lv/cookies" className="link-inline">Sīkdatņu politikā</Link>.</p>
             </div>
           </section>
 

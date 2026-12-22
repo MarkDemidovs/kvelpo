@@ -4,8 +4,7 @@ import { useUser } from "@clerk/nextjs";
 import { useEffect, useState, type FormEvent } from "react";
 import { MAX_SUPPORT_MESSAGE, SUPPORT_TOPICS, type SupportTopic } from "~/lib/support";
 
-const fieldClass =
-  "mt-1.5 block w-full rounded-xl border border-dark-subtle bg-dark-tertiary px-3.5 py-2.5 text-fg placeholder-dark-muted focus:border-accent-blue focus:outline-none focus:ring-1 focus:ring-accent-blue";
+const fieldClass = "field";
 
 export default function SupportForm() {
   const { user } = useUser();
@@ -49,9 +48,9 @@ export default function SupportForm() {
 
   if (sent) {
     return (
-      <div className="card-raised mt-8 p-7 text-center">
-        <p className="text-lg font-semibold text-fg">Thanks, your message is on its way.</p>
-        <p className="mt-2 text-sm text-fg-secondary">
+      <div className="panel">
+        <p className="h2-sm">Got it.</p>
+        <p className="lead mt-3">
           We&apos;ll reply to <span className="text-fg">{email}</span>. Keep an eye on your spam folder just in case.
         </p>
       </div>
@@ -59,14 +58,14 @@ export default function SupportForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="card-raised mt-8 space-y-5 p-7">
-      <div className="grid gap-4 sm:grid-cols-2">
+    <form onSubmit={handleSubmit} className="panel relative grid gap-[22px]">
+      <div className="grid gap-[22px]">
         <label className="block">
-          <span className="text-sm font-medium text-fg-secondary">Name</span>
+          <span className="field-label">Name</span>
           <input className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={256} autoComplete="name" />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-fg-secondary">Email *</span>
+          <span className="field-label">Email, so we can answer</span>
           <input
             type="email"
             className={fieldClass}
@@ -75,13 +74,12 @@ export default function SupportForm() {
             required
             maxLength={320}
             autoComplete="email"
-            placeholder="So we can reply"
           />
         </label>
       </div>
 
       <label className="block">
-        <span className="text-sm font-medium text-fg-secondary">Topic *</span>
+        <span className="field-label">What is it about?</span>
         <select
           className={fieldClass}
           value={topic}
@@ -100,10 +98,10 @@ export default function SupportForm() {
       </label>
 
       <label className="block">
-        <span className="text-sm font-medium text-fg-secondary">Message *</span>
+        <span className="field-label">Message</span>
         <textarea
           className={fieldClass}
-          rows={6}
+          rows={7}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           required
@@ -120,9 +118,9 @@ export default function SupportForm() {
         </label>
       </div>
 
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      {error ? <p role="alert" className="alert">{error}</p> : null}
 
-      <button type="submit" disabled={sending} className="btn-primary disabled:cursor-not-allowed disabled:opacity-60">
+      <button type="submit" disabled={sending} className="btn btn-blue btn-lg justify-self-start">
         {sending ? "Sending..." : "Send message"}
       </button>
     </form>

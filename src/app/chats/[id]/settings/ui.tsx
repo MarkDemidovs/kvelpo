@@ -1,16 +1,10 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';import { initialsOf } from '~/lib/chat-settings';
+import { useEffect, useRef, type ReactNode } from 'react';
 
-export const cardClass = 'rounded-[20px] border border-dark-subtle p-4 md:p-6';
-export const fieldClass =
-  'w-full rounded-xl bg-dark-tertiary px-4 py-3 text-[15px] text-fg outline-none placeholder:text-dark-muted focus:ring-1 focus:ring-accent-blue';
-export const primaryButton = 'btn-primary min-h-11 !px-5 !py-2.5 !text-sm disabled:pointer-events-none disabled:opacity-40';
-export const secondaryButton = 'btn-secondary min-h-11 !px-5 !py-2.5 !text-sm disabled:pointer-events-none disabled:opacity-40';
-export const dangerOutlineButton =
-  'inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-danger px-5 py-2.5 text-sm font-semibold text-danger transition hover:bg-danger-bg disabled:pointer-events-none disabled:opacity-40';
-export const dangerButton =
-  'inline-flex min-h-11 items-center justify-center rounded-full bg-[#c42b2b] px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:pointer-events-none disabled:opacity-40';
+export const primaryButton = 'btn btn-blue';
+export const secondaryButton = 'btn btn-soft';
+export const dangerButton = 'btn btn-danger';
 
 /** Calls the API and throws the server's own message when it refuses. */
 export async function api<T = unknown>(url: string, method = 'GET', body?: unknown): Promise<T> {
@@ -26,42 +20,16 @@ export async function api<T = unknown>(url: string, method = 'GET', body?: unkno
 
 export const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-export function Avatar({ name, online, size = 'md' }: { name: string; online?: boolean; size?: 'md' | 'lg' }) {
-  return (
-    <span
-      className={`relative flex shrink-0 items-center justify-center rounded-full bg-accent-blue/12 font-semibold text-accent-blue ${
-        size === 'lg' ? 'h-20 w-20 text-2xl' : 'h-10 w-10 text-[13px]'
-      }`}
-    >
-      {initialsOf(name)}
-      {online ? (
-        <span
-          role="img"
-          aria-label="Online"
-          className={`absolute bottom-0 right-0 rounded-full border-2 border-dark-primary bg-success ${size === 'lg' ? 'h-4 w-4' : 'h-3 w-3'}`}
-        />
-      ) : null}
-    </span>
-  );
+const STRIPES = ['var(--lane-blue)', 'var(--coral)', 'var(--yellow)', 'var(--sky)', 'var(--lane-navy)'];
+export const stripeColor = (index: number) => STRIPES[index % STRIPES.length]!;
+
+/** A person's own stripe. */
+export function PersonStripe({ index }: { index: number }) {
+  return <span aria-hidden="true" className="block h-[30px] w-14 shrink-0 max-md:w-8" style={{ background: stripeColor(index) }} />;
 }
 
 export function Switch({ checked, onChange, labelId, disabled }: { checked: boolean; onChange: (next: boolean) => void; labelId: string; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-labelledby={labelId}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      // The button is 44px tall for touch; the track inside is smaller.
-      className="flex h-11 shrink-0 items-center disabled:opacity-50"
-    >
-      <span className={`relative h-6 w-11 rounded-full transition ${checked ? 'bg-accent-blue' : 'bg-dark'}`}>
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? 'left-[1.375rem]' : 'left-0.5'}`} />
-      </span>
-    </button>
-  );
+  return <button type="button" role="switch" aria-checked={checked} aria-labelledby={labelId} disabled={disabled} onClick={() => onChange(!checked)} className="switch" />;
 }
 
 /** Open overlays, newest last, so Escape only closes the one on top. */
@@ -114,7 +82,7 @@ export function Dialog({ label, onClose, children, alert }: { label: string; onC
   const ref = useOverlay(onClose);
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-scrim backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-scrim sm:items-center sm:p-4"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div
@@ -123,9 +91,8 @@ export function Dialog({ label, onClose, children, alert }: { label: string; onC
         role={alert ? 'alertdialog' : 'dialog'}
         aria-modal="true"
         aria-label={label}
-        className="max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-dark-primary p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-fg shadow-[var(--shadow-card)] outline-none sm:max-w-md sm:rounded-3xl sm:pb-6"
+        className="max-h-[92dvh] w-full overflow-y-auto rounded-t-xl bg-dark-primary p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-fg outline-none sm:max-w-lg sm:rounded-xl sm:pb-6"
       >
-        <span className="mx-auto -mt-2 mb-4 block h-1 w-10 rounded-full bg-dark sm:hidden" aria-hidden="true" />
         {children}
       </div>
     </div>
@@ -145,14 +112,9 @@ export function SidePanel({ label, title, onClose, children }: { label: string; 
         aria-label={label}
         className="flex h-full w-full animate-panel-in flex-col bg-dark-primary text-fg outline-none md:w-[480px] md:border-l md:border-dark-subtle"
       >
-        <div className="flex items-center gap-2 border-b border-dark-subtle px-3 py-2 md:flex-row-reverse md:justify-between md:px-5">
-          <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-dark-tertiary">
-            <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path className="md:hidden" d="M15 6l-6 6 6 6" />
-              <path className="hidden md:block" d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
-          <span className="text-[15px] font-semibold">{title}</span>
+        <div className="flex items-center flex-row-reverse justify-between gap-2 border-b border-dark-subtle px-5 py-2">
+          <button type="button" onClick={onClose} className="link">Close</button>
+          <span className="text-[18px] font-[650]">{title}</span>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">{children}</div>
       </div>
@@ -180,9 +142,9 @@ export function ConfirmDialog({
 }) {
   return (
     <Dialog alert label={title} onClose={() => !busy && onClose()}>
-      <h2 className="text-xl font-bold tracking-tight">{title}</h2>
-      <p className="mt-3 text-sm leading-relaxed text-fg-secondary">{text}</p>
-      {error ? <p className="mt-4 rounded-xl bg-danger-bg p-3 text-sm text-danger">{error}</p> : null}
+      <h2 className="h3">{title}</h2>
+      <p className="lead mt-3">{text}</p>
+      {error ? <p role="alert" className="alert mt-4">{error}</p> : null}
       <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <button type="button" onClick={onClose} disabled={busy} className={secondaryButton}>
           Cancel

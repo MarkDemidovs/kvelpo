@@ -11,62 +11,31 @@ export const metadata: Metadata = {
 };
 
 export default function SupportPage() {
-  const mailto = `mailto:${SUPPORT_EMAILS.join(",")}?subject=${encodeURIComponent("kvelpo support")}`;
-
   return (
-    <main className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
-      <p className="label-eyebrow">Support</p>
-      <h1 className="mt-3 text-3xl font-bold tracking-tight text-fg">How can we help?</h1>
-      <p className="mt-3 text-[15px] leading-relaxed text-fg-secondary">
-        Questions, something not working, or an idea for kvelpo? Send us a message. It goes straight to the two of us who
-        build kvelpo, and we&apos;ll reply to your email, usually within a day or two.
-      </p>
+    <main className="wrap flex flex-wrap items-start gap-[clamp(32px,5vw,80px)] pb-28 pt-11">
+      <div className="min-w-0 flex-[1_1_400px] max-md:basis-full">
+        <h1 className="h1">How can we help?</h1>
+        <p className="lead-lg mt-5 max-w-[500px]">Two people build Kvelpo, and your message goes to both of us. We answer by email, usually within a day or two.</p>
 
-      <SupportForm />
-
-      <div className="card-raised mt-6 p-6">
-        <p className="text-sm font-medium text-fg">Prefer email?</p>
-        <p className="mt-1 text-sm text-fg-secondary">
-          Write to{" "}
-          {SUPPORT_EMAILS.map((email, i) => (
-            <span key={email}>
-              {i > 0 ? " and " : ""}
-              <a href={`mailto:${email}`} className="text-accent-blue hover:underline">
-                {email}
-              </a>
-            </span>
-          ))}
-          .
+        <h2 className="h4 mt-12">Email us</h2>
+        <p className="lead mt-2 [overflow-wrap:anywhere]">
+          {SUPPORT_EMAILS.map((email) => <a key={email} href={`mailto:${email}`} className="link-inline block w-fit">{email}</a>)}
         </p>
-        <a href={mailto} className="btn-secondary mt-4 inline-flex !px-4 !py-2 text-sm">
-          Email us both
-        </a>
-      </div>
 
-      <div className="card-raised mt-6 p-6" id="contact-points">
-        <p className="text-sm font-medium text-fg">Contact points</p>
-        <ul className="mt-2 space-y-2 text-sm text-fg-secondary">
-          <li>
-            <strong className="text-fg">For users:</strong> this page and the contact form above.
-          </li>
-          <li>
-            <strong className="text-fg">For authorities</strong> (including under the EU Digital Services Act):{" "}
-            <a href={`mailto:${COMPANY.legalEmail}`} className="text-accent-blue hover:underline">{COMPANY.legalEmail}</a>
-          </li>
-          <li>
-            <strong className="text-fg">Languages:</strong> Latvian and English.
-          </li>
-          <li>
-            <strong className="text-fg">Report illegal content:</strong> use the Report button on a project or profile (you don&apos;t need an account), or write to{" "}
-            <a href={`mailto:${COMPANY.legalEmail}`} className="text-accent-blue hover:underline">{COMPANY.legalEmail}</a> about anything else, such as a message.
-          </li>
-          <li>
-            <strong className="text-fg">Appeal a decision:</strong> see <Link href="/terms#moderation" className="text-accent-blue hover:underline">how appeals work</Link>.
-          </li>
-          <li>
-            <strong className="text-fg">Withdraw from a purchase:</strong> see <Link href="/withdrawal" className="text-accent-blue hover:underline">your right of withdrawal</Link>.
-          </li>
-        </ul>
+        <h2 className="h4 mt-[34px]">Report something illegal</h2>
+        <p className="lead mt-2 max-w-[500px]">Use Report on any project or profile. You don&apos;t need an account. For anything else, such as a message, write to <a href={`mailto:${COMPANY.legalEmail}`} className="link-inline">{COMPANY.legalEmail}</a>.</p>
+
+        <h2 className="h4 mt-[34px]">Disagree with a decision</h2>
+        <p className="lead mt-2 max-w-[500px]">See <Link href="/terms#moderation" className="link-inline">how appeals work</Link>.</p>
+
+        <h2 className="h4 mt-[34px]">Withdraw from a purchase</h2>
+        <p className="lead mt-2 max-w-[500px]">See <Link href="/withdrawal" className="link-inline">your right of withdrawal</Link>.</p>
+
+        <h2 className="h4 mt-[34px]" id="contact-points">Contact points</h2>
+        <p className="lead mt-2 max-w-[500px]">For users: this page and the contact form. For authorities, including under the EU Digital Services Act: <a href={`mailto:${COMPANY.legalEmail}`} className="link-inline">{COMPANY.legalEmail}</a>. Languages: Latvian and English.</p>
+      </div>
+      <div className="min-w-0 flex-[1.2_1_440px] max-md:basis-full">
+        <SupportForm />
       </div>
     </main>
   );

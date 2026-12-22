@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/lv/cookies", languages: { lv: "/lv/cookies", en: "/cookies" } },
 };
 
-const h2 = "text-xl font-semibold text-fg mb-4";
+const h2 = "h4 mb-3";
 const th = "px-3 py-2 text-left font-semibold text-fg";
 const td = "px-3 py-2 align-top";
 
@@ -42,7 +42,7 @@ export default function CookiesPageLv() {
                 kvelpo izmanto tikai tādas sīkdatnes un pārlūka krātuvi, kas nepieciešamas vietnes darbībai (pierakstīšanās uzturēšana, drošība) vai ko jūs esat lūguši (jūsu motīvs un valoda). Tāpēc mums nav vajadzīga jūsu piekrišana, un mēs <strong>nerādām</strong> sīkdatņu joslu.
               </p>
               <p>
-                Mēs neizmantojam analītikas, reklāmas vai mārketinga sīkdatnes, kā arī ierīces pirkstu nospiedumu noteikšanu vai starpvietņu izsekošanu. Lapu skatījumus skaitām anonīmi savos serveros, bez sīkdatnēm vai pārlūka krātuves un neglabājot neko, kas jūs identificē (skatiet mūsu <Link href="/lv/privacy" className="text-accent-blue hover:underline">Privātuma politiku</Link>). Ja kādreiz pievienosim neobligātās sīkdatnes, mēs atjaunināsim šo politiku, vispirms lūgsim jūsu piekrišanu, “Noraidīt” rādīsim tikpat skaidri kā “Pieņemt”, pirms jūsu izvēles neko neobligātu neielādēsim un ļausim atsaukt piekrišanu ar vienu klikšķi <Link href="/consent" className="text-accent-blue hover:underline">Privātuma izvēļu lapā</Link>.
+                Mēs neizmantojam analītikas, reklāmas vai mārketinga sīkdatnes, kā arī ierīces pirkstu nospiedumu noteikšanu vai starpvietņu izsekošanu. Lapu skatījumus skaitām anonīmi savos serveros, bez sīkdatnēm vai pārlūka krātuves un neglabājot neko, kas jūs identificē (skatiet mūsu <Link href="/lv/privacy" className="link-inline">Privātuma politiku</Link>). Ja kādreiz pievienosim neobligātās sīkdatnes, mēs atjaunināsim šo politiku, vispirms lūgsim jūsu piekrišanu, “Noraidīt” rādīsim tikpat skaidri kā “Pieņemt”, pirms jūsu izvēles neko neobligātu neielādēsim un ļausim atsaukt piekrišanu ar vienu klikšķi <Link href="/consent" className="link-inline">Privātuma izvēļu lapā</Link>.
               </p>
             </div>
           </section>
@@ -88,7 +88,7 @@ export default function CookiesPageLv() {
           <section>
             <h2 className={h2}>4. Jūsu tiesības</h2>
             <div className="space-y-3 text-sm">
-              <p>Saskaņā ar VDAR varat pieprasīt piekļuvi saviem datiem, to labošanu vai dzēšanu un iebilst pret apstrādi. Ja balstāmies uz piekrišanu, varat to atsaukt jebkurā laikā. Izmantojiet <Link href="/consent" className="text-accent-blue hover:underline">Privātuma izvēļu lapu</Link> vai rakstiet uz {COMPANY.privacyEmail}.</p>
+              <p>Saskaņā ar VDAR varat pieprasīt piekļuvi saviem datiem, to labošanu vai dzēšanu un iebilst pret apstrādi. Ja balstāmies uz piekrišanu, varat to atsaukt jebkurā laikā. Izmantojiet <Link href="/consent" className="link-inline">Privātuma izvēļu lapu</Link> vai rakstiet uz {COMPANY.privacyEmail}.</p>
             </div>
           </section>
 
@@ -111,13 +111,13 @@ export default function CookiesPageLv() {
           <section>
             <h2 className={h2}>7. Papildu resursi</h2>
             <div className="flex flex-wrap gap-4">
-              <Link href="/lv/privacy" className="btn-secondary !px-4 !py-2 text-sm">
+              <Link href="/lv/privacy" className="btn btn-soft">
                 Privātuma politika
               </Link>
-              <Link href="/lv/terms" className="btn-secondary !px-4 !py-2 text-sm">
+              <Link href="/lv/terms" className="btn btn-soft">
                 Lietošanas noteikumi
               </Link>
-              <Link href="/consent" className="btn-secondary !px-4 !py-2 text-sm">
+              <Link href="/consent" className="btn btn-soft">
                 Privātuma izvēles
               </Link>
             </div>

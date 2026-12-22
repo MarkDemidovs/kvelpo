@@ -1,215 +1,148 @@
-'use client';
+"use client";
 
-import { useAuth } from '@clerk/nextjs';
-import { deleteAccountAction } from '~/app/actions/delete-account';
-import { useEffect, useState } from 'react';
-import { MenuControlRow, MenuGroup, MenuRow, menuIconProps as iconProps } from "~/app/_components/MenuList";
+import { useAuth, useClerk } from "@clerk/nextjs";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { deleteAccountAction } from "~/app/actions/delete-account";
 import SignInRequired from "~/app/_components/SignInRequired";
+import Stripes from "~/app/_components/Stripes";
 import ThemeToggle from "~/app/_components/ThemeToggle";
+import { LanguageChips } from "~/app/_components/LanguageSwitch";
+import ExperienceSection from "~/app/profile/ExperienceSection";
+import ProfileForm, { type ProfileData } from "~/app/profile/ProfileForm";
+import { COMPANY } from "~/lib/company";
 
-const planLabel = (membership: string | null | undefined) => (membership === 'pro' ? 'Pro plan' : 'Free plan');
+const rowClass = "row flex flex-wrap items-center justify-between gap-x-6 gap-y-3";
 
 export default function SettingsPage() {
-  const { isSignedIn } = useAuth();
-  const [deletePending, setDeletePending] = useState(false);
-  const [membership, setMembership] = useState<string | null>(null);
+  const { isLoaded, isSignedIn, userId } = useAuth();
+  const { openUserProfile } = useClerk();
+  const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [browsePrivately, setBrowsePrivately] = useState(false);
+  const [privacyError, setPrivacyError] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState(false);
 
   useEffect(() => {
     if (!isSignedIn) return;
     const controller = new AbortController();
-    fetch('/api/profile', { signal: controller.signal })
-      .then((res) => (res.ok ? (res.json() as Promise<{ membership?: string | null; browsePrivately?: boolean }>) : null))
+    fetch("/api/profile", { signal: controller.signal })
+      .then((res) => (res.ok ? (res.json() as Promise<ProfileData>) : Promise.reject(new Error(String(res.status)))))
       .then((data) => {
-        setMembership(data?.membership ?? null);
-        setBrowsePrivately(Boolean(data?.browsePrivately));
+        setProfile(data);
+        setBrowsePrivately(Boolean(data.browsePrivately));
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        if (!(error instanceof Error && error.name === "AbortError")) setLoadError(true);
+      });
     return () => controller.abort();
   }, [isSignedIn]);
+
+  if (isLoaded && !isSignedIn) {
+    return <SignInRequired title="Sign in to open settings" message="Your profile, privacy and account are in there." />;
+  }
 
   const togglePrivateBrowsing = async () => {
     const next = !browsePrivately;
     setBrowsePrivately(next);
-    try {
-      const res = await fetch('/api/profile', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ browsePrivately: next }),
-      });
-      if (!res.ok) throw new Error(String(res.status));
-    } catch (err) {
-      console.error('Failed to update private browsing:', err);
+    setPrivacyError(false);
+    const res = await fetch("/api/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ browsePrivately: next }),
+    }).catch(() => null);
+    if (!res?.ok) {
       setBrowsePrivately(!next);
+      setPrivacyError(true);
     }
   };
 
-  const handleDeleteAccount = async () => {
-    if (!window.confirm('This will delete your account and associated project data. Continue?')) {
-      return;
-    }
-
-    setDeletePending(true);
+  const deleteAccount = async () => {
+    setDeleting(true);
+    setDeleteError(false);
     try {
       await deleteAccountAction();
-    } catch (err) {
-      console.error('Failed to delete account:', err);
-      alert('Failed to delete account. Please try again.');
-    } finally {
-      setDeletePending(false);
+    } catch (error) {
+      // redirect() after a successful delete also arrives here.
+      if (error instanceof Error && error.message.includes("NEXT_REDIRECT")) throw error;
+      setDeleteError(true);
+      setDeleting(false);
     }
   };
 
-  if (!isSignedIn) {
-    return <SignInRequired title="Sign in to access settings" message="You need to be signed in to view your settings." />;
-  }
-
   return (
-    <main className="mx-auto max-w-xl px-4 py-6 md:py-10">
-      <h1 className="mb-6 text-2xl font-bold tracking-tight text-fg md:text-3xl">Settings</h1>
+    <main className="wrap wrap-narrow pb-28 pt-11">
+      <h1 className="h1">Settings</h1>
 
-      <div className="space-y-6">
-        <MenuGroup title="Account">
-          <MenuRow
-            href="/profile"
-            label="Profile"
-            description="Name, bio, photo, skills and links"
-            icon={
-              <svg {...iconProps}>
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4 20c1.2-3.6 4.2-5.5 8-5.5s6.8 1.9 8 5.5" />
-              </svg>
-            }
-          />
-          <MenuRow
-            href="/profile/subscription"
-            label="Membership"
-            icon={
-              <svg {...iconProps}>
-                <rect x="3" y="6" width="18" height="12" rx="2" />
-                <path d="M3 10h18" />
-              </svg>
-            }
-            trailing={
-              <span className="rounded-full bg-dark-tertiary px-3 py-1 text-xs font-medium text-fg-secondary">
-                {planLabel(membership)}
-              </span>
-            }
-          />
-          <MenuControlRow
-            label="Appearance"
-            icon={
-              <svg {...iconProps}>
-                <path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" />
-              </svg>
-            }
-          >
-            <ThemeToggle />
-          </MenuControlRow>
-        </MenuGroup>
-
-        <MenuGroup title="Privacy and legal">
-          <MenuControlRow
-            label="Browse privately"
-            description="Project owners on Pro won't see your name when you view their project, only your top skill."
-            icon={
-              <svg {...iconProps}>
-                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
-                <circle cx="12" cy="12" r="3" />
-              </svg>
-            }
-          >
-            <button
-              type="button"
-              role="switch"
-              aria-checked={browsePrivately}
-              aria-label="Browse privately"
-              onClick={() => void togglePrivateBrowsing()}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition ${browsePrivately ? 'bg-accent-blue' : 'bg-dark-tertiary'}`}
-            >
-              <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${browsePrivately ? 'translate-x-5' : ''}`} />
-            </button>
-          </MenuControlRow>
-          <MenuRow
-            href="/consent"
-            label="Consent center"
-            icon={
-              <svg {...iconProps}>
-                <path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6l8-3z" />
-              </svg>
-            }
-          />
-          <MenuRow
-            href="/cookies"
-            label="Cookie policy"
-            icon={
-              <svg {...iconProps}>
-                <path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z" />
-                <path d="M14 3v5h5" />
-              </svg>
-            }
-          />
-          <MenuRow
-            href="/data-retention"
-            label="Data retention"
-            icon={
-              <svg {...iconProps}>
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 7v5l3 2" />
-              </svg>
-            }
-          />
-          <MenuRow
-            href="/terms"
-            label="Terms of service"
-            icon={
-              <svg {...iconProps}>
-                <path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z" />
-                <path d="M14 3v5h5M9 13h6M9 17h6" />
-              </svg>
-            }
-          />
-          <MenuRow
-            href="/privacy"
-            label="Privacy policy"
-            icon={
-              <svg {...iconProps}>
-                <rect x="5" y="11" width="14" height="9" rx="2" />
-                <path d="M8 11V8a4 4 0 118 0v3" />
-              </svg>
-            }
-          />
-        </MenuGroup>
-
-        <MenuGroup title="Help">
-          <MenuRow
-            href="/support"
-            label="Contact support"
-            description="We usually reply within a day"
-            icon={
-              <svg {...iconProps}>
-                <circle cx="12" cy="12" r="9" />
-                <path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1-1.5 2M12 17h.01" />
-              </svg>
-            }
-          />
-        </MenuGroup>
-
-        <div className="rounded-2xl border border-danger/40 bg-danger-bg p-5">
-          <p className="text-[15px] font-semibold text-danger">Delete account</p>
-          <p className="mt-2 text-sm text-fg-secondary">
-            Permanently removes your profile, projects and messages. This can&apos;t be undone.
-          </p>
-          <button
-            type="button"
-            onClick={() => void handleDeleteAccount()}
-            disabled={deletePending}
-            className="mt-4 inline-flex items-center justify-center rounded-full border border-danger/40 px-5 py-2.5 text-sm font-semibold text-danger transition hover:bg-danger-bg disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {deletePending ? 'Deleting account...' : 'Delete account'}
-          </button>
+      <section className="mt-11">
+        <div className="flex flex-wrap items-center justify-between gap-x-8">
+          <h2 className="h2-sm">Your profile</h2>
+          {userId ? <Link href={`/profile/${userId}`} className="link">See your profile</Link> : null}
         </div>
-      </div>
+        {profile ? <ProfileForm profile={profile} /> : loadError ? (
+          <p role="alert" className="alert mt-5">Your profile couldn&apos;t be loaded. Please reload the page.</p>
+        ) : (
+          <div className="mt-5 h-[420px] animate-pulse rounded-xl bg-dark-tertiary" aria-busy="true" />
+        )}
+      </section>
+
+      <ExperienceSection />
+
+      <section className="mt-20">
+        <h2 className="h2-sm">Privacy</h2>
+        <div className="mt-3.5">
+          <Stripes route="wide" lanes={`C,${browsePrivately ? "-" : ""}B,Y,S`} background="White" height="clamp(150px, 22vw, 316px)" label="Your stripe among the people looking around" />
+        </div>
+        <div className="row flex items-center justify-between gap-6">
+          <span className="min-w-0">
+            <strong id="private-label" className="block text-[20px]">Browse privately</strong>
+            <span className="mt-[3px] block text-[17px] text-fg-secondary">Your line goes empty. Owners of projects you open won&apos;t see your name, only your top skill, and teammates won&apos;t see when you are online.</span>
+          </span>
+          <button type="button" role="switch" aria-checked={browsePrivately} aria-labelledby="private-label" disabled={!profile} onClick={() => void togglePrivateBrowsing()} className="switch" />
+        </div>
+        {privacyError ? <p role="alert" className="alert mt-3">That wasn&apos;t saved. Please try again.</p> : null}
+      </section>
+
+      <section className="mt-20">
+        <h2 className="h2-sm">Looks</h2>
+        <div className={rowClass}>
+          <span><strong className="block text-[20px]">Theme</strong><span className="text-[17px] text-fg-secondary">Stays on this device.</span></span>
+          <ThemeToggle />
+        </div>
+        <div className={rowClass}>
+          <span><strong className="block text-[20px]">Language</strong><span className="text-[17px] text-fg-secondary">For membership, payments and legal pages.</span></span>
+          <LanguageChips />
+        </div>
+      </section>
+
+      <section className="mt-20">
+        <h2 className="h2-sm">Account</h2>
+        <div className={rowClass}>
+          <span className="flex-[1_1_260px]"><strong className="block text-[20px]">Email and sign-in</strong><span className="text-[17px] text-fg-secondary">Change your email, password or connected accounts.</span></span>
+          <button type="button" onClick={() => openUserProfile()} className="link">Manage sign-in</button>
+        </div>
+        <div className={rowClass}>
+          <span className="flex-[1_1_260px]"><strong className="block text-[20px]">Membership</strong><span className="text-[17px] text-fg-secondary">{profile ? `You are on ${profile.membership === "free" ? "Free" : "Pro"}.` : "Free or Pro."}</span></span>
+          <Link href="/profile/subscription" className="link">See plans</Link>
+        </div>
+        <div className={rowClass}>
+          <span className="flex-[1_1_260px]"><strong className="block text-[20px]">A copy of your data</strong><span className="text-[17px] text-fg-secondary">Write to {COMPANY.privacyEmail} and we send it to you.</span></span>
+          <Link href="/consent" className="link">Your data rights</Link>
+        </div>
+      </section>
+
+      <section className="panel-danger mt-20">
+        <h2 className="h4">Delete your account</h2>
+        <p className="mb-[22px] mt-2.5 max-w-[62ch] text-[19px]">Your profile and projects are erased at once, and any subscription is cancelled. There is no waiting period and we can&apos;t bring them back. Some activity in other people&apos;s projects is kept, without your name.</p>
+        {deleteError ? <p role="alert" className="mb-4 font-bold">Your account couldn&apos;t be deleted. Please try again, or write to {COMPANY.privacyEmail}.</p> : null}
+        <label htmlFor="delete-account" className="field-label">Type delete to confirm</label>
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3">
+          <input id="delete-account" value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" className="field !w-60" />
+          <button type="button" disabled={typed.trim().toLowerCase() !== "delete" || deleting} onClick={() => void deleteAccount()} className="btn btn-danger !min-h-[54px]">{deleting ? "Deleting..." : "Delete account"}</button>
+        </div>
+      </section>
     </main>
   );
 }

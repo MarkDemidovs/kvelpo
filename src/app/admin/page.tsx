@@ -57,40 +57,40 @@ export default async function AdminPanelPage() {
   ];
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <h1 className="text-3xl font-bold tracking-tight text-fg">Admin panel</h1>
-      <p className="mt-2 text-fg-secondary">
-        Moderate from any project or profile using the yellow Admin bar (edit, delete, warn, ban). Everything done there is
+    <main className="wrap wrap-narrow pb-28 pt-11">
+      <h1 className="h1">Admin panel</h1>
+      <p className="lead mt-3.5 max-w-[68ch]">
+        Moderate from any project or profile using the Admin bar (edit, delete, warn, ban). Everything done there is
         logged below.
       </p>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-3">
         {tiles.map((tile) => (
-          <Link key={tile.label} href={tile.href} className="card-raised p-5 transition hover:border-accent-blue">
-            <p className={`text-3xl font-bold ${tile.accent}`}>{tile.count}</p>
+          <Link key={tile.label} href={tile.href} className="panel block hover:bg-[var(--soft-hover)]">
+            <p className={`h2 ${tile.accent}`}>{tile.count}</p>
             <p className="mt-1 text-sm text-fg-secondary">{tile.label}</p>
           </Link>
         ))}
       </div>
 
-      <Link href="/admin/analytics" className="card-raised mt-4 flex items-center justify-between p-5 transition hover:border-accent-blue">
+      <Link href="/admin/analytics" className="panel mt-4 flex items-center justify-between gap-4 hover:bg-[var(--soft-hover)]">
         <div>
-          <p className="text-[15px] font-semibold text-fg">Analytics</p>
+          <p className="text-[20px] font-[650] text-fg">Analytics</p>
           <p className="mt-1 text-sm text-fg-secondary">Members, projects, page views, top pages and more.</p>
         </div>
-        <span className="text-sm font-semibold text-accent-blue">Open &rarr;</span>
+        <span className="link">Open</span>
       </Link>
 
-      <section id="banned" className="mt-10 scroll-mt-24">
-        <p className="label-eyebrow">Banned users</p>
+      <section id="banned" className="mt-[72px] scroll-mt-24">
+        <h2 className="h2-sm">Banned users</h2>
         {bannedUsers.length === 0 ? (
-          <div className="card-raised mt-4 p-6 text-sm text-fg-secondary">Nobody is banned.</div>
+          <p className="lead mt-3">Nobody is banned.</p>
         ) : (
-          <ul className="mt-4 space-y-3">
+          <ul className="mt-2">
             {bannedUsers.map((user) => {
               const label = user.fullName?.trim() ? user.fullName.trim() : "Unnamed user";
               return (
-                <li key={user.clerkUserId} className="card-raised flex flex-wrap items-start justify-between gap-4 p-5">
+                <li key={user.clerkUserId} className="row flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0 space-y-1">
                     <Link href={`/profile/${encodeURIComponent(user.clerkUserId)}`} className="font-semibold text-fg hover:text-accent-blue">
                       {label}
@@ -108,16 +108,16 @@ export default async function AdminPanelPage() {
         )}
       </section>
 
-      <section className="mt-10">
-        <p className="label-eyebrow">Moderation log (last 100)</p>
+      <section className="mt-[72px]">
+        <h2 className="h2-sm">Moderation log (last 100)</h2>
         {log.length === 0 ? (
-          <div className="card-raised mt-4 p-6 text-sm text-fg-secondary">No admin actions yet.</div>
+          <p className="lead mt-3">No admin actions yet.</p>
         ) : (
-          <ul className="card-raised mt-4 divide-y divide-dark-subtle">
+          <ul className="mt-4 divide-y divide-dark-subtle">
             {log.map((entry) => {
               const meta = ACTION_LABELS[entry.action] ?? { label: entry.action, className: "text-fg" };
               return (
-                <li key={entry.id} className="px-5 py-3.5 text-sm">
+                <li key={entry.id} className="py-3.5">
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <span className="text-fg">{nameOf(entry.adminClerkUserId)}</span>
                     <span className={`font-semibold ${meta.className}`}>{meta.label.toLowerCase()}</span>

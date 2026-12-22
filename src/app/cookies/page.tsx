@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/cookies", languages: { lv: "/lv/cookies", en: "/cookies" } },
 };
 
-const h2 = "text-xl font-semibold text-fg mb-4";
+const h2 = "h4 mb-3";
 const th = "px-3 py-2 text-left font-semibold text-fg";
 const td = "px-3 py-2 align-top";
 
@@ -41,7 +41,7 @@ export default function CookiesPage() {
                 kvelpo only uses cookies and browser storage that are needed to run the site (staying signed in, security) or that you asked for (your theme and language). Because of that we do not need your consent for them, so we do <strong>not</strong> show a cookie banner.
               </p>
               <p>
-                We do not use analytics, advertising, or marketing cookies, and we do not use device fingerprinting or cross-site tracking. We count page views anonymously on our own servers, without cookies or browser storage and without storing anything that identifies you (see our <Link href="/privacy" className="text-accent-blue hover:underline">Privacy Policy</Link>). If we ever add optional cookies, we will update this policy, ask for your consent first, show &quot;Reject&quot; as clearly as &quot;Accept&quot;, load nothing optional before you choose, and let you withdraw with one click on the <Link href="/consent" className="text-accent-blue hover:underline">Privacy choices page</Link>.
+                We do not use analytics, advertising, or marketing cookies, and we do not use device fingerprinting or cross-site tracking. We count page views anonymously on our own servers, without cookies or browser storage and without storing anything that identifies you (see our <Link href="/privacy" className="link-inline">Privacy Policy</Link>). If we ever add optional cookies, we will update this policy, ask for your consent first, show &quot;Reject&quot; as clearly as &quot;Accept&quot;, load nothing optional before you choose, and let you withdraw with one click on the <Link href="/consent" className="link-inline">Privacy choices page</Link>.
               </p>
             </div>
           </section>
@@ -87,7 +87,7 @@ export default function CookiesPage() {
           <section>
             <h2 className={h2}>4. Your Rights</h2>
             <div className="space-y-3 text-sm">
-              <p>Under the GDPR you can ask for access to, correction or deletion of your data, and object to processing. Where we rely on consent you can withdraw it at any time. You can use the <Link href="/consent" className="text-accent-blue hover:underline">Privacy choices page</Link> or contact {COMPANY.privacyEmail}.</p>
+              <p>Under the GDPR you can ask for access to, correction or deletion of your data, and object to processing. Where we rely on consent you can withdraw it at any time. You can use the <Link href="/consent" className="link-inline">Privacy choices page</Link> or contact {COMPANY.privacyEmail}.</p>
             </div>
           </section>
 
@@ -110,13 +110,13 @@ export default function CookiesPage() {
           <section>
             <h2 className={h2}>7. Additional Resources</h2>
             <div className="flex flex-wrap gap-4">
-              <Link href="/privacy" className="btn-secondary !px-4 !py-2 text-sm">
+              <Link href="/privacy" className="btn btn-soft">
                 Privacy Policy
               </Link>
-              <Link href="/terms" className="btn-secondary !px-4 !py-2 text-sm">
+              <Link href="/terms" className="btn btn-soft">
                 Terms of Service
               </Link>
-              <Link href="/consent" className="btn-secondary !px-4 !py-2 text-sm">
+              <Link href="/consent" className="btn btn-soft">
                 Privacy choices
               </Link>
             </div>

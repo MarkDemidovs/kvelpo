@@ -3,13 +3,13 @@ import { ClerkProvider } from "@clerk/nextjs";
 import Link from "next/link";
 
 import { type Metadata, type Viewport } from "next";
-import { Geist } from "next/font/google";
+import { Archivo } from "next/font/google";
+import { clerkTheme } from "~/lib/clerkLook";
 import TopNav from "./_components/topnav";
 import { siteDescription, siteName, siteTagline, siteUrl } from "~/lib/site";
 import TermsGate from "./_components/TermsGate";
 import { ThemeProvider, themeInitScript } from "./_components/ThemeProvider";
 import { InboxProvider } from "./_components/InboxContext";
-import BottomTabBar from "./_components/BottomTabBar";
 import AnalyticsBeacon from "./_components/AnalyticsBeacon";
 import { LangProvider } from "./_components/LangProvider";
 import LanguageSwitch from "./_components/LanguageSwitch";
@@ -48,9 +48,10 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-const geist = Geist({
-  subsets: ["latin"],
-  variable: "--font-geist-sans",
+const archivo = Archivo({
+  subsets: ["latin", "latin-ext"],
+  axes: ["wdth"],
+  variable: "--font-archivo",
 });
 
 export default async function RootLayout({
@@ -62,8 +63,8 @@ export default async function RootLayout({
   const legalPrefix = lang === "lv" ? "/lv" : "";
 
   return (
-    <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up">
-      <html lang={lang} suppressHydrationWarning className={`${geist.variable} dark`}>
+    <ClerkProvider appearance={clerkTheme} signInUrl="/sign-in" signUpUrl="/sign-up">
+      <html lang={lang} suppressHydrationWarning className={`${archivo.variable} system`}>
         <head>
           <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         </head>
@@ -73,32 +74,29 @@ export default async function RootLayout({
           <InboxProvider>
             <TopNav />
             <TermsGate />
-            <main className="pt-14">
-              {children}
-            </main>
-            <footer className="border-t border-dark-subtle bg-dark-primary px-4 py-8 text-sm text-fg-secondary sm:px-6 lg:px-8">
-              <div className="mx-auto max-w-6xl space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="shell">{children}</div>
+            <footer className="border-t border-[#33405F] bg-[var(--footer)] pb-11 pt-10 text-[16px] leading-relaxed text-[#C6CFE6] [--focus:#FFC83D]">
+              <div className="wrap flex flex-wrap justify-between gap-x-10 gap-y-4">
+                <div>
                   <p>{fill(text.footerRights, { company: COMPANY.name })}</p>
-                  <div className="flex flex-wrap gap-x-5 gap-y-2">
-                    <Link href="/support" className="hover:text-fg">{text.footerSupport}</Link>
-                    <Link href={`${legalPrefix}/privacy`} className="hover:text-fg">{text.footerPrivacy}</Link>
-                    <Link href={`${legalPrefix}/terms`} className="hover:text-fg">{text.footerTerms}</Link>
-                    <Link href={`${legalPrefix}/cookies`} className="hover:text-fg">{text.footerCookies}</Link>
-                    <Link href={`${legalPrefix}/withdrawal`} className="hover:text-fg">{text.footerWithdrawal}</Link>
-                    <Link href="/consent" className="hover:text-fg">{text.footerChoices}</Link>
-                  </div>
+                  <a href={`mailto:${COMPANY.legalEmail}`} className="hover:text-white">{COMPANY.legalEmail}</a>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-dark-muted">
-                  <p>
-                    {companyIdentityLine(lang)}. {COMPANY.address}.{" "}
-                    <a href={`mailto:${COMPANY.legalEmail}`} className="hover:text-fg">{COMPANY.legalEmail}</a>
-                  </p>
-                  <LanguageSwitch />
+                <div className="flex flex-wrap content-start gap-x-5.5 gap-y-0.5">
+                  {[
+                    ["/support", text.footerSupport],
+                    [`${legalPrefix}/privacy`, text.footerPrivacy],
+                    [`${legalPrefix}/terms`, text.footerTerms],
+                    [`${legalPrefix}/cookies`, text.footerCookies],
+                    [`${legalPrefix}/withdrawal`, text.footerWithdrawal],
+                    ["/consent", text.footerChoices],
+                  ].map(([href, label]) => (
+                    <Link key={href} href={href!} className="inline-flex min-h-8 items-center hover:text-white">{label}</Link>
+                  ))}
                 </div>
+                <LanguageSwitch />
               </div>
+              <p className="wrap mt-4">{companyIdentityLine(lang)}. {COMPANY.address}.</p>
             </footer>
-            <BottomTabBar />
             <AnalyticsBeacon />
           </InboxProvider>
           </LangProvider>

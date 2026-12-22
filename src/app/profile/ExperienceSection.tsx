@@ -4,8 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import ExperienceTimeline from "~/app/_components/ExperienceTimeline";
 import { MAX_EXPERIENCES, sortExperiences, type Experience } from "~/lib/experience";
 
-const fieldClass =
-  "mt-1.5 block w-full rounded-xl border border-dark-subtle bg-dark-card px-3.5 py-2.5 text-fg placeholder-dark-muted focus:border-accent-blue focus:outline-none focus:ring-1 focus:ring-accent-blue";
+const fieldClass = "field";
 
 type Draft = {
   title: string;
@@ -126,42 +125,42 @@ export default function ExperienceSection() {
   const currentMonth = new Date().toISOString().slice(0, 7);
 
   return (
-    <section className="card-raised space-y-4 p-7">
-      <div className="flex items-center justify-between gap-3">
+    <section className="mt-20 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-fg">Experience</p>
-          <p className="text-xs text-fg-secondary">Your work history, shown as a timeline on your public profile.</p>
+          <h2 className="h2-sm">Work</h2>
+          <p className="mt-1.5 text-fg-secondary">Shown on your profile, newest first.</p>
         </div>
         {editing === null && items.length < MAX_EXPERIENCES ? (
-          <button type="button" onClick={() => openForm("new")} className="btn-secondary !px-4 !py-2 text-sm">
-            Add experience
+          <button type="button" onClick={() => openForm("new")} className="btn btn-soft">
+            Add work
           </button>
         ) : null}
       </div>
 
-      {error ? <div className="rounded-xl bg-danger-bg p-3 text-sm text-danger">{error}</div> : null}
+      {error ? <div className="alert">{error}</div> : null}
 
       {editing !== null ? (
-        <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-dark-subtle bg-dark-tertiary p-4.5">
-          <p className="text-sm font-semibold text-fg">{editing === "new" ? "Add experience" : "Edit experience"}</p>
+        <form onSubmit={handleSubmit} className="panel space-y-5">
+          <p className="h4">{editing === "new" ? "Add work" : "Edit work"}</p>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
-              <span className="text-sm font-medium text-fg-secondary">Title *</span>
+              <span className="field-label">Title</span>
               <input className={fieldClass} value={draft.title} onChange={(e) => update("title", e.target.value)} placeholder="e.g. Frontend Developer" required maxLength={256} />
             </label>
             <label className="block">
-              <span className="text-sm font-medium text-fg-secondary">Company or organization *</span>
+              <span className="field-label">Company or organization</span>
               <input className={fieldClass} value={draft.organization} onChange={(e) => update("organization", e.target.value)} placeholder="e.g. Acme Inc." required maxLength={256} />
             </label>
             <label className="block">
-              <span className="text-sm font-medium text-fg-secondary">Start date *</span>
+              <span className="field-label">Start date</span>
               <input type="month" className={fieldClass} value={draft.startMonth} max={currentMonth} onChange={(e) => update("startMonth", e.target.value)} required />
             </label>
             <label className="block">
-              <span className="text-sm font-medium text-fg-secondary">End date</span>
+              <span className="field-label">End date</span>
               <input
                 type="month"
-                className={`${fieldClass} disabled:opacity-50`}
+                className={fieldClass}
                 value={draft.isCurrent ? "" : draft.endMonth}
                 min={draft.startMonth || undefined}
                 onChange={(e) => update("endMonth", e.target.value)}
@@ -175,21 +174,21 @@ export default function ExperienceSection() {
               type="checkbox"
               checked={draft.isCurrent}
               onChange={(e) => update("isCurrent", e.target.checked)}
-              className="h-4 w-4 accent-accent-blue"
+              className="h-[26px] w-[26px] accent-blue"
             />
-            <span className="text-sm text-fg">I currently work here</span>
+            <span className="">I currently work here</span>
           </label>
           <label className="block">
-            <span className="text-sm font-medium text-fg-secondary">Location</span>
-            <input className={fieldClass} value={draft.location} onChange={(e) => update("location", e.target.value)} placeholder="e.g. Riga, Latvia · Remote" maxLength={256} />
+            <span className="field-label">Location</span>
+            <input className={fieldClass} value={draft.location} onChange={(e) => update("location", e.target.value)} placeholder="e.g. Riga, Latvia" maxLength={256} />
           </label>
           <label className="block">
-            <span className="text-sm font-medium text-fg-secondary">Description</span>
+            <span className="field-label">Description</span>
             <textarea className={fieldClass} rows={4} value={draft.description} onChange={(e) => update("description", e.target.value)} placeholder="What did you work on?" maxLength={2000} />
           </label>
           <div className="flex justify-end gap-3">
-            <button type="button" onClick={closeForm} className="btn-secondary !px-4 !py-2 text-sm">Cancel</button>
-            <button type="submit" disabled={saving} className="btn-primary !px-4 !py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="button" onClick={closeForm} className="btn btn-soft">Cancel</button>
+            <button type="submit" disabled={saving} className="btn btn-blue">
               {saving ? "Saving..." : "Save"}
             </button>
           </div>
@@ -197,18 +196,18 @@ export default function ExperienceSection() {
       ) : null}
 
       {loading ? (
-        <p className="text-sm text-dark-muted">Loading experience...</p>
+        <p className="text-fg-secondary">Loading...</p>
       ) : items.length === 0 ? (
-        editing === null ? <p className="text-sm text-dark-muted">No experience added yet.</p> : null
+        editing === null ? <p className="text-fg-secondary">Nothing added yet.</p> : null
       ) : (
         <ExperienceTimeline
           items={items}
           renderActions={(item) => (
             <>
-              <button type="button" onClick={() => openForm(item)} className="text-xs font-semibold text-accent-blue hover:underline">
+              <button type="button" onClick={() => openForm(item)} className="link !text-[16px]">
                 Edit
               </button>
-              <button type="button" onClick={() => void handleDelete(item)} className="text-xs font-semibold text-danger hover:underline">
+              <button type="button" onClick={() => void handleDelete(item)} className="link !text-[16px] !text-danger">
                 Delete
               </button>
             </>

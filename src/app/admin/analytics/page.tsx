@@ -56,9 +56,9 @@ function Delta({ points }: { points: Point[] }) {
 function BarChart({ title, points, note }: { title: string; points: Point[]; note?: string }) {
   const max = Math.max(1, ...points.map((point) => point.value));
   return (
-    <div className="rounded-2xl border border-dark-subtle p-5">
+    <div className="rounded-xl border border-dark-subtle p-5">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[15px] font-semibold text-fg">{title}</p>
+        <p className="text-[20px] font-[650] text-fg">{title}</p>
         <p className="text-xs text-dark-muted">{sum(points)} in {RANGE_DAYS} days</p>
       </div>
       <div
@@ -69,13 +69,13 @@ function BarChart({ title, points, note }: { title: string; points: Point[]; not
         {points.map((point, index) => (
           <span
             key={point.date}
-            className={`min-w-0 flex-1 rounded-sm ${index === points.length - 1 ? "bg-accent-blue" : "bg-accent-blue/30"}`}
+            className={`min-w-0 flex-1 ${index === points.length - 1 ? "bg-coral" : "bg-sky"}`}
             style={{ height: `${Math.max(point.value === 0 ? 3 : 8, (point.value / max) * 100)}%` }}
             title={`${point.date}: ${point.value}`}
           />
         ))}
       </div>
-      <div className="mt-2 flex justify-between text-[10px] text-dark-muted">
+      <div className="mt-2 flex justify-between text-xs text-dark-muted">
         <span>{points[0]?.date.slice(5)}</span>
         <span>Today (UTC)</span>
       </div>
@@ -86,9 +86,9 @@ function BarChart({ title, points, note }: { title: string; points: Point[]; not
 
 function Stat({ label, value, children }: { label: string; value: string | number; children?: React.ReactNode }) {
   return (
-    <div className="rounded-2xl bg-dark-secondary p-5">
+    <div className="rounded-xl bg-dark-secondary p-5">
       <p className="text-xs text-fg-secondary">{label}</p>
-      <p className="mt-2 text-[28px] font-bold leading-none text-fg">{value}</p>
+      <p className="mt-2 h2-sm">{value}</p>
       {children}
     </div>
   );
@@ -97,20 +97,20 @@ function Stat({ label, value, children }: { label: string; value: string | numbe
 function TopList({ title, rows, empty }: { title: string; rows: { label: string; value: number }[]; empty: string }) {
   const max = Math.max(1, ...rows.map((row) => row.value));
   return (
-    <div className="rounded-2xl border border-dark-subtle p-5">
-      <p className="text-[15px] font-semibold text-fg">{title}</p>
+    <div className="rounded-xl border border-dark-subtle p-5">
+      <p className="text-[20px] font-[650] text-fg">{title}</p>
       {rows.length === 0 ? (
         <p className="mt-4 text-sm text-fg-secondary">{empty}</p>
       ) : (
-        <ul className="mt-4 space-y-3">
+        <ul className="mt-2">
           {rows.map((row) => (
             <li key={row.label} className="text-sm">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="min-w-0 truncate text-fg">{row.label}</span>
                 <span className="shrink-0 text-xs text-fg-secondary">{row.value}</span>
               </div>
-              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-dark-tertiary">
-                <div className="h-full rounded-full bg-accent-blue" style={{ width: `${(row.value / max) * 100}%` }} />
+              <div className="mt-1.5 h-3">
+                <div className="h-full bg-coral" style={{ width: `${(row.value / max) * 100}%` }} />
               </div>
             </li>
           ))}
@@ -204,10 +204,10 @@ export default async function AdminAnalyticsPage() {
   const countingStarted = pageviewRows.length > 0;
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <Link href="/admin" className="text-sm text-fg-secondary hover:text-fg">&larr; Admin panel</Link>
-      <h1 className="mt-3 text-3xl font-bold tracking-tight text-fg">Analytics</h1>
-      <p className="mt-2 max-w-2xl text-fg-secondary">
+    <main className="wrap wrap-narrow pb-28 pt-11">
+      <Link href="/admin" className="link">Admin panel</Link>
+      <h1 className="h1">Analytics</h1>
+      <p className="lead mt-3.5 max-w-[68ch]">
         How kvelpo is doing, only for the team. Charts cover the last {RANGE_DAYS} days in UTC. Page views are counted
         anonymously: no cookies, no IP addresses, and visitors who send Do Not Track are left out.
       </p>

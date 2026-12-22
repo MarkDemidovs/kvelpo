@@ -31,29 +31,29 @@ export default function CheckoutConsents({
     onChange(next.terms && next.age && next.immediate ? { terms: true, age: true, immediate: true } : null);
   };
 
-  const box = "mt-0.5 h-4 w-4 shrink-0 accent-accent-blue";
+  const box = "h-[26px] w-[26px] shrink-0 accent-blue";
 
   return (
-    <div className="space-y-3 text-sm text-fg-secondary">
-      <label className="flex items-start gap-3">
+    <div className="grid gap-3.5 text-[18px] leading-[1.45]">
+      <label className="flex items-start gap-3.5">
         <input type="checkbox" className={box} checked={checked.terms} onChange={(event) => update("terms", event.target.checked)} />
         <span>
           {t("coTermsPre")}{" "}
-          <Link href={`${prefix}/terms`} target="_blank" className="text-accent-blue hover:underline">
+          <Link href={`${prefix}/terms`} target="_blank" className="link-inline">
             {t("coTermsLink")}
           </Link>{" "}
           {t("coTermsAnd")}{" "}
-          <Link href={`${prefix}/privacy`} target="_blank" className="text-accent-blue hover:underline">
+          <Link href={`${prefix}/privacy`} target="_blank" className="link-inline">
             {t("coPrivacyLink")}
           </Link>
           .
         </span>
       </label>
-      <label className="flex items-start gap-3">
+      <label className="flex items-start gap-3.5">
         <input type="checkbox" className={box} checked={checked.age} onChange={(event) => update("age", event.target.checked)} />
         <span>{t("coAge")}</span>
       </label>
-      <label className="flex items-start gap-3">
+      <label className="flex items-start gap-3.5">
         <input type="checkbox" className={box} checked={checked.immediate} onChange={(event) => update("immediate", event.target.checked)} />
         <span>{kind === "boost" ? t("coWaiverBoost") : t("coImmediatePro")}</span>
       </label>

@@ -1,10 +1,12 @@
 import { auth, clerkClient } from "@clerk/nextjs/server";
 import { db } from "~/server/db";
-import { projects, profiles, projectRolesNeeded } from "~/server/db/schema";
-import { and, asc, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
+import { applications, projects, profiles, projectMembers, projectRolesNeeded } from "~/server/db/schema";
+import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { isProjectCategory } from "~/lib/categories";
 import { isPro, normalizeMembership, projectLimitFor } from "~/lib/membership";
 import { isBoosted } from "~/server/boost";
+import { isCoverBackground, isCoverShape } from "~/lib/cover";
+import { getCoverData, type CoverData } from "~/server/covers";
 
 const MAX_TITLE_LENGTH = 256;
 const MAX_ROLE_SLOTS = 100;
@@ -35,20 +37,22 @@ type ProjectListItem = {
   avatarUrl: string | null;
   rolesNeededCount: number;
   boostedUntil: Date | null;
+  coverShape: string | null;
+  coverBackground: string | null;
   ownerMembership: string | null;
 };
 
 /** What the list endpoint returns: the row plus the derived Explore flags. */
-type ProjectListResponseItem = Omit<ProjectListItem, "ownerMembership"> & {
+type ProjectListResponseItem = Omit<ProjectListItem, "ownerMembership"> & CoverData & {
   /** Currently boosted: shows the "Sponsored" label and sorts first. */
   featured: boolean;
   /** Owner is on Pro: shows the Pro badge. */
   ownerVerified: boolean;
 };
 
-function toListResponse(project: ProjectListItem): ProjectListResponseItem {
+function toListResponse(project: ProjectListItem, cover: CoverData): ProjectListResponseItem {
   const { ownerMembership, ...rest } = project;
-  return { ...rest, featured: isBoosted(project.boostedUntil), ownerVerified: isPro(ownerMembership) };
+  return { ...rest, ...cover, featured: isBoosted(project.boostedUntil), ownerVerified: isPro(ownerMembership) };
 }
 
 async function attachClerkAvatars<T extends { clerkUserId: string; avatarUrl: string | null }>(projects: T[]): Promise<T[]> {
@@ -135,6 +139,8 @@ export async function GET(request: Request) {
         userFullName: profiles.fullName,
         rolesNeededCount: roleSlots,
         boostedUntil: projects.boostedUntil,
+        coverShape: projects.coverShape,
+        coverBackground: projects.coverBackground,
         ownerMembership: profiles.membership,
       })
       .from(projects)
@@ -153,6 +159,25 @@ export async function GET(request: Request) {
         return Response.json({ error: "Unauthorized" }, { status: 401 });
       }
       projectsData = await baseQuery.where(() => and(eq(projects.clerkUserId, userId), searchCondition, categoryCondition)).groupBy(projects.id, profiles.fullName, profiles.membership) as ProjectListItem[];
+    } else if (mode === "involved") {
+      // Other people's projects this person is on the team of, or is waiting to hear from.
+      if (!userId) {
+        return Response.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      const [applied, member] = await Promise.all([
+        db
+          .select({ projectId: projectRolesNeeded.projectId })
+          .from(applications)
+          .innerJoin(projectRolesNeeded, eq(applications.projectRoleNeededId, projectRolesNeeded.id))
+          .where(and(eq(applications.clerkUserId, userId), inArray(applications.status, ["pending", "accepted"]))),
+        db
+          .select({ projectId: projectMembers.projectId })
+          .from(projectMembers)
+          .where(and(eq(projectMembers.clerkUserId, userId), isNull(projectMembers.removedAt))),
+      ]);
+      const ids = [...new Set([...applied, ...member].map((row) => row.projectId))];
+      if (ids.length === 0) return Response.json([]);
+      projectsData = await baseQuery.where(() => and(inArray(projects.id, ids), ne(projects.clerkUserId, userId), isNull(profiles.bannedAt))).groupBy(projects.id, profiles.fullName, profiles.membership) as ProjectListItem[];
     } else if (userId) {
       projectsData = await baseQuery.where(() => and(or(eq(projects.isPublic, true), eq(projects.clerkUserId, userId)), eq(projects.isDraft, false), isNull(profiles.bannedAt), searchCondition, categoryCondition, skillCondition, roleCondition)).groupBy(projects.id, profiles.fullName, profiles.membership) as ProjectListItem[];
     } else {
@@ -160,7 +185,8 @@ export async function GET(request: Request) {
       projectsData = await baseQuery.where(() => and(eq(projects.isPublic, true), eq(projects.isDraft, false), isNull(profiles.bannedAt), searchCondition, categoryCondition, skillCondition, roleCondition)).groupBy(projects.id, profiles.fullName, profiles.membership) as ProjectListItem[];
     }
 
-    return Response.json(await attachClerkAvatars(projectsData.map(toListResponse)));
+    const covers = await getCoverData(projectsData.map((project) => project.id));
+    return Response.json(await attachClerkAvatars(projectsData.map((project) => toListResponse(project, covers.get(project.id) ?? { roles: [], teamSize: 1 }))));
   } catch (error) {
     console.error("Full error:", error);
     return Response.json(
@@ -188,6 +214,8 @@ export async function POST(request: Request) {
       category?: unknown;
       isDraft?: unknown;
       rolesNeeded?: unknown;
+      coverShape?: unknown;
+      coverBackground?: unknown;
     };
 
     const name = typeof body.name === "string" ? body.name.trim() : undefined;
@@ -255,6 +283,8 @@ export async function POST(request: Request) {
         tags,
         category,
         isDraft,
+        coverShape: isCoverShape(body.coverShape) ? body.coverShape : null,
+        coverBackground: isCoverBackground(body.coverBackground) ? body.coverBackground : null,
       }).returning();
 
       // Same transaction as the project, so a failed role insert can't leave

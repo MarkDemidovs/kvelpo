@@ -10,8 +10,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/terms", languages: { lv: "/lv/terms", en: "/terms" } },
 };
 
-const h2 = "text-xl font-semibold text-fg mb-4";
-const h3 = "font-semibold text-fg mb-2";
+const h2 = "h4 mb-3";
+const h3 = "mb-2 font-[650] text-fg";
 
 export default function TermsPage() {
   return (
@@ -116,13 +116,13 @@ export default function TermsPage() {
               </div>
               <div>
                 <h3 className={h3}>5.5 How to appeal</h3>
-                <p>If you think a decision was wrong, you can appeal within 6 months of being told about it. Contact us through the <Link href="/support" className="text-accent-blue hover:underline">support page</Link> or at {COMPANY.legalEmail}, say which decision you mean and why you disagree. Your appeal is reviewed by a member of the team, where possible someone who was not involved in the first decision. We aim to answer within 14 days and will tell you the outcome and the reasons. If we were wrong, we undo the decision (for example, restore the content or lift the suspension).</p>
+                <p>If you think a decision was wrong, you can appeal within 6 months of being told about it. Contact us through the <Link href="/support" className="link-inline">support page</Link> or at {COMPANY.legalEmail}, say which decision you mean and why you disagree. Your appeal is reviewed by a member of the team, where possible someone who was not involved in the first decision. We aim to answer within 14 days and will tell you the outcome and the reasons. If we were wrong, we undo the decision (for example, restore the content or lift the suspension).</p>
               </div>
               <div>
                 <h3 className={h3}>5.6 Contact points</h3>
                 <ul className="list-disc pl-5 space-y-1">
                   <li><strong>For authorities</strong> (including under the EU Digital Services Act): {COMPANY.legalEmail}</li>
-                  <li><strong>For users:</strong> the <Link href="/support" className="text-accent-blue hover:underline">support page</Link> and its contact form, or {COMPANY.legalEmail}</li>
+                  <li><strong>For users:</strong> the <Link href="/support" className="link-inline">support page</Link> and its contact form, or {COMPANY.legalEmail}</li>
                   <li><strong>Languages:</strong> Latvian and English</li>
                 </ul>
               </div>
@@ -269,8 +269,8 @@ export default function TermsPage() {
           <section>
             <h2 className={h2}>15. Complaints and Dispute Resolution</h2>
             <div className="space-y-3 text-sm">
-              <p>If something goes wrong, please contact us first through the <Link href="/support" className="text-accent-blue hover:underline">support page</Link> or at {COMPANY.legalEmail}, and we will try to solve it.</p>
-              <p>If you are a consumer in Latvia and we cannot agree, you can turn to the <a href={AUTHORITIES.consumerRights.url} className="text-accent-blue hover:underline" target="_blank" rel="noreferrer">{AUTHORITIES.consumerRights.name}</a>, and to the {AUTHORITIES.disputeCommission.name}, which is part of it. You can also go to court.</p>
+              <p>If something goes wrong, please contact us first through the <Link href="/support" className="link-inline">support page</Link> or at {COMPANY.legalEmail}, and we will try to solve it.</p>
+              <p>If you are a consumer in Latvia and we cannot agree, you can turn to the <a href={AUTHORITIES.consumerRights.url} className="link-inline" target="_blank" rel="noreferrer">{AUTHORITIES.consumerRights.name}</a>, and to the {AUTHORITIES.disputeCommission.name}, which is part of it. You can also go to court.</p>
             </div>
           </section>
 

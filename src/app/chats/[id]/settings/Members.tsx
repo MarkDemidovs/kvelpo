@@ -1,102 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ACCESS_LABEL, canManage, formatDate, type ChatDetails, type PendingInvite, type TeamMember } from '~/lib/chat-settings';
-import { Avatar, Dialog, api, cardClass, errorText, fieldClass, primaryButton, secondaryButton } from './ui';
+import { Dialog, PersonStripe, api, errorText, primaryButton, secondaryButton } from './ui';
 
 export interface MemberActions {
   message: (member: TeamMember) => void;
   view: (member: TeamMember) => void;
   setAccess: (member: TeamMember, access: 'admin' | 'member') => void;
   remove: (member: TeamMember) => void;
-}
-
-export function AccessPill({ access }: { access: TeamMember['access'] }) {
-  return (
-    <span
-      className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${
-        access === 'owner'
-          ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]'
-          : access === 'admin'
-            ? 'bg-accent-blue/12 text-accent-blue'
-            : 'bg-dark-tertiary text-fg-secondary'
-      }`}
-    >
-      {ACCESS_LABEL[access]}
-    </span>
-  );
-}
-
-function MemberMenu({ member, manager, actions }: { member: TeamMember; manager: boolean; actions: MemberActions }) {
-  const [open, setOpen] = useState(false);
-
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent && event.key !== 'Escape') return;
-      if (event instanceof MouseEvent && ref.current?.contains(event.target as Node)) return;
-      setOpen(false);
-    };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [open]);
-
-  const item = 'flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm hover:bg-dark-tertiary';
-  const choose = (action: () => void) => () => {
-    setOpen(false);
-    action();
-  };
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        aria-label={`More options for ${member.name}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className={`flex h-11 w-11 items-center justify-center rounded-full hover:bg-dark-tertiary ${open ? 'bg-dark-tertiary' : ''}`}
-      >
-        <svg className="h-[18px] w-[18px] rotate-90 md:rotate-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="5" cy="12" r="1.8" />
-          <circle cx="12" cy="12" r="1.8" />
-          <circle cx="19" cy="12" r="1.8" />
-        </svg>
-      </button>
-      {open ? (
-        <div role="menu" className="absolute right-0 top-12 z-20 w-56 rounded-2xl border border-dark-subtle bg-dark-primary p-1.5 shadow-[var(--shadow-card-hover)]">
-          <button type="button" role="menuitem" className={item} onClick={choose(() => actions.message(member))}>
-            Send direct message
-          </button>
-          <button type="button" role="menuitem" className={item} onClick={choose(() => actions.view(member))}>
-            View profile
-          </button>
-          {manager ? (
-            <>
-              <button
-                type="button"
-                role="menuitem"
-                className={item}
-                onClick={choose(() => actions.setAccess(member, member.access === 'admin' ? 'member' : 'admin'))}
-              >
-                {member.access === 'admin' ? 'Remove admin rights' : 'Make admin'}
-              </button>
-              <div className="my-1 border-t border-dark-subtle" />
-              <button type="button" role="menuitem" className={`${item} text-danger`} onClick={choose(() => actions.remove(member))}>
-                Remove from chat
-              </button>
-            </>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  );
 }
 
 function PendingRow({ invite, projectId, onChanged, onError }: { invite: PendingInvite; projectId: number; onChanged: () => void; onError: (text: string) => void }) {
@@ -118,13 +30,13 @@ function PendingRow({ invite, projectId, onChanged, onError }: { invite: Pending
   };
 
   return (
-    <li className="flex flex-wrap items-center gap-3 py-3">
-      <Avatar name={invite.name} />
+    <li className="row flex flex-wrap items-center gap-5">
+      <span aria-hidden="true" className="block h-[30px] w-14 shrink-0 border-2 border-fg max-md:w-8" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold">{invite.name}</span>
+        <strong className="block text-[20px] [overflow-wrap:anywhere]">{invite.name}</strong>
         <span className="block text-xs text-dark-muted">
-          {request ? 'Asked to join' : 'Invite pending · Sent'} {formatDate(invite.sentAt)}
-          {invite.roleTitle ? ` · ${invite.roleTitle}` : ''}
+          {request ? 'Asked to join' : 'Invited'} {formatDate(invite.sentAt)}
+          {invite.roleTitle ? `, for ${invite.roleTitle}` : ''}
         </span>
       </span>
       <span className="flex gap-2">
@@ -142,7 +54,7 @@ function PendingRow({ invite, projectId, onChanged, onError }: { invite: Pending
             <button type="button" disabled={busy || resent} onClick={() => void act('PATCH', 'resend')} className={secondaryButton}>
               {resent ? 'Sent' : 'Resend'}
             </button>
-            <button type="button" disabled={busy} onClick={() => void act('DELETE')} className="min-h-11 px-2 text-sm font-medium text-fg-secondary hover:text-danger">
+            <button type="button" disabled={busy} onClick={() => void act('DELETE')} className="link link-quiet">
               Cancel invite
             </button>
           </>
@@ -208,20 +120,20 @@ function InviteDialog({ details, onClose, onChanged }: { details: ChatDetails; o
 
   return (
     <Dialog label="Invite people" onClose={onClose}>
-      <h2 className="text-xl font-bold tracking-tight">Invite people</h2>
-      <p className="mt-2 text-sm text-fg-secondary">Find someone on Kvelpo by name. They accept or decline in their inbox.</p>
+      <h2 className="h3">Invite people</h2>
+      <p className="lead mt-2">Find someone on Kvelpo by name. They accept or decline in their inbox.</p>
       <input
         type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Search by name"
         aria-label="Search people by name"
-        className={`${fieldClass} mt-4`}
+        className="field mt-4"
       />
       {details.openRoles.length > 0 ? (
-        <label className="mt-3 block text-sm font-medium">
+        <label className="mt-4 block font-[650]">
           Role they would fill
-          <select value={roleId} onChange={(event) => setRoleId(event.target.value)} className={`${fieldClass} mt-1.5`}>
+          <select value={roleId} onChange={(event) => setRoleId(event.target.value)} className="field mt-2">
             <option value="">No particular role</option>
             {details.openRoles.map((role) => (
               <option key={role.id} value={role.id}>
@@ -231,15 +143,14 @@ function InviteDialog({ details, onClose, onChanged }: { details: ChatDetails; o
           </select>
         </label>
       ) : null}
-      {error ? <p className="mt-3 rounded-xl bg-danger-bg p-3 text-sm text-danger">{error}</p> : null}
+      {error ? <p className="alert mt-3">{error}</p> : null}
       <ul className="mt-3 divide-y divide-dark-subtle">
         {people.map((person) => {
           const done = invited.includes(person.userId) || pendingIds.has(person.userId);
           return (
             <li key={person.userId} className="flex items-center gap-3 py-3">
-              <Avatar name={person.name} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{person.name}</span>
+                <span className="block truncate text-[18px] font-[650]">{person.name}</span>
                 <span className="block truncate text-xs text-dark-muted">{person.skills.join(', ')}</span>
               </span>
               <button type="button" disabled={done || busy !== null} onClick={() => void invite(person)} className={secondaryButton}>
@@ -275,83 +186,52 @@ export default function MembersSection({
   const manager = canManage(details.access);
   const term = query.trim().toLowerCase();
   const members = details.members.filter((member) => !term || `${member.name} ${member.role}`.toLowerCase().includes(term));
-  const columns = 'md:grid md:grid-cols-[minmax(0,1fr)_6rem_7rem_2.75rem] md:items-center md:gap-3';
 
   return (
-    <section aria-labelledby="sec-members" className={cardClass}>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 id="sec-members" className="text-lg font-semibold tracking-tight">
-            Members <span className="text-dark-muted">· {details.members.length}</span>
-          </h2>
-          <p className="mt-1 text-sm text-fg-secondary">People join automatically when they’re accepted into the project.</p>
-        </div>
-        {manager ? (
-          <button type="button" onClick={() => setInviting(true)} className={`${primaryButton} shrink-0`}>
-            <span className="md:hidden">Invite</span>
-            <span className="hidden md:inline">Invite people</span>
-          </button>
-        ) : null}
+    <section aria-labelledby="sec-members" className="mt-[72px]">
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+        <h2 id="sec-members" className="h2-sm">{details.members.length} {details.members.length === 1 ? 'person' : 'people'}</h2>
+        {manager ? <button type="button" onClick={() => setInviting(true)} className={primaryButton}>Invite people</button> : null}
       </div>
+      {details.members.length > 8 ? (
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by name or role" aria-label="Search people" className="field mt-5" />
+      ) : null}
 
-      <input
-        type="search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="Search by name or role"
-        aria-label="Search members"
-        className={`${fieldClass} mt-4`}
-      />
-
-      <div role="table" aria-label="Members" className="mt-3">
-        <div role="row" className={`hidden border-b border-dark-subtle pb-2 text-xs font-medium text-dark-muted ${columns}`}>
-          <span role="columnheader">Member</span>
-          <span role="columnheader">Access</span>
-          <span role="columnheader">Joined</span>
-          <span role="columnheader" className="sr-only">
-            Actions
-          </span>
-        </div>
+      <ul className="mt-3">
         {members.map((member) => (
-          <div key={member.userId} role="row" className={`flex items-center gap-3 border-b border-dark-subtle py-3 last:border-b-0 ${columns}`}>
-            <div role="cell" className="flex min-w-0 flex-1 items-center gap-3">
-              <Avatar name={member.name} online={member.online} />
-              <span className="min-w-0">
-                <span className="flex items-center gap-2">
-                  <button type="button" onClick={() => actions.view(member)} title="Open profile" className="truncate text-left text-sm font-semibold hover:underline">
-                    {member.name}
-                  </button>
-                  {member.isYou ? <span className="rounded-full bg-dark-tertiary px-2 py-0.5 text-[11px] text-fg-secondary">You</span> : null}
-                </span>
-                <span className="block truncate text-xs text-dark-muted">
-                  {member.role}
-                  <span className="md:hidden"> · Joined {formatDate(member.joinedAt).replace(/ \d{4}$/, '')}</span>
-                </span>
+          <li key={member.userId} className="row flex flex-wrap items-center gap-x-5 gap-y-3 !py-[18px]">
+            <PersonStripe index={details.members.indexOf(member)} />
+            <span className="min-w-0 flex-[1_1_220px]">
+              <button type="button" onClick={() => actions.view(member)} className="block text-left text-[20px] font-bold leading-tight [overflow-wrap:anywhere] hover:underline">
+                {member.name}{member.isYou ? ' (you)' : ''}
+              </button>
+              <span className="mt-0.5 block text-[17px] text-fg-secondary">{member.role}{member.online && !member.isYou ? ', online now' : ''}</span>
+            </span>
+            {manager && member.access !== 'owner' && !member.isYou ? (
+              <span className="flex items-center gap-5">
+                <select aria-label={`Access for ${member.name}`} value={member.access} onChange={(event) => actions.setAccess(member, event.target.value === 'admin' ? 'admin' : 'member')} className="field !h-[50px] !w-[146px]">
+                  <option value="admin">Admin</option>
+                  <option value="member">Member</option>
+                </select>
+                <button type="button" onClick={() => actions.remove(member)} aria-label={`Remove ${member.name}`} className="link !text-fg-secondary">Remove</button>
               </span>
-            </div>
-            <div role="cell">
-              <AccessPill access={member.access} />
-            </div>
-            <div role="cell" className="hidden text-sm text-fg-secondary md:block">
-              {formatDate(member.joinedAt)}
-            </div>
-            <div role="cell" className="w-11 shrink-0">
-              {member.access !== 'owner' && !member.isYou ? <MemberMenu member={member} manager={manager} actions={actions} /> : null}
-            </div>
-          </div>
+            ) : (
+              <strong>{ACCESS_LABEL[member.access]}</strong>
+            )}
+          </li>
         ))}
-        {members.length === 0 ? <p className="py-4 text-sm text-fg-secondary">No members match “{query}”.</p> : null}
-      </div>
+      </ul>
+      {members.length === 0 ? <p className="lead py-4">Nobody matches &quot;{query}&quot;.</p> : null}
 
       {details.pending.length > 0 ? (
-        <div className="mt-5 border-t border-dark-subtle pt-4">
-          <h3 className="text-sm font-semibold">Pending invites and requests · {details.pending.length}</h3>
-          <ul className="mt-1 divide-y divide-dark-subtle">
+        <>
+          <h3 className="h4 mt-10">Waiting for an answer</h3>
+          <ul className="mt-1">
             {details.pending.map((invite) => (
               <PendingRow key={invite.id} invite={invite} projectId={details.projectId} onChanged={onChanged} onError={onError} />
             ))}
           </ul>
-        </div>
+        </>
       ) : null}
 
       {inviting ? <InviteDialog details={details} onClose={() => setInviting(false)} onChanged={onChanged} /> : null}

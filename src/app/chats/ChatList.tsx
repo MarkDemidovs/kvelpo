@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@clerk/nextjs';
-import { initialsOf, type ChatSummary } from '~/lib/chat-settings';
+import { StripeStack } from '~/app/_components/Stripes';
+import type { ChatSummary } from '~/lib/chat-settings';
+import { parseLanes } from '~/lib/stripes';
 
 interface DirectThread {
   id: number;
@@ -98,75 +100,60 @@ export function ChatList({
 }) {
   const [filter, setFilter] = useState('');
   const visible = items.filter((item) => item.name.toLowerCase().includes(filter.trim().toLowerCase()));
+  const groups = [
+    { title: 'Projects', list: visible.filter((item) => item.kind === 'team') },
+    { title: 'People', list: visible.filter((item) => item.kind === 'direct') },
+  ];
 
   return (
-    <aside className={`w-full shrink-0 flex-col border-dark-subtle md:w-80 md:border-r ${className}`}>
-      <div className="px-4 pb-3 pt-6">
-        <h1 className="text-2xl font-bold tracking-tight text-fg">Messages</h1>
-        <div className="relative mt-4">
-          <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dark-muted" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-3.5-3.5" strokeLinecap="round" />
-          </svg>
-          <input
-            type="search"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            placeholder="Search chats"
-            aria-label="Search chats"
-            className="w-full rounded-full bg-dark-tertiary py-2.5 pl-9 pr-3 text-sm text-fg outline-none placeholder:text-dark-muted focus:ring-1 focus:ring-accent-blue"
-          />
+    <nav aria-label="Chats" className={`min-w-0 flex-[1_1_290px] overflow-y-auto max-md:basis-full ${className}`}>
+      {items.length > 6 ? (
+        <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Search chats" aria-label="Search chats" className="field mb-3" />
+      ) : null}
+      {loading ? (
+        <div className="grid gap-2" aria-busy="true">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <div key={index} className="h-[64px] animate-pulse rounded-lg bg-dark-tertiary" />
+          ))}
         </div>
-      </div>
-
-      <div className="flex-1 overflow-y-auto px-2 pb-4">
-        {loading ? (
-          <div className="space-y-2 px-2 pt-2">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <div key={index} className="h-14 animate-pulse rounded-xl bg-dark-tertiary" />
-            ))}
-          </div>
-        ) : error ? (
-          <p className="px-3 py-4 text-sm text-danger">{error}</p>
-        ) : visible.length === 0 ? (
-          <p className="px-3 py-4 text-sm text-fg-secondary">{items.length === 0 ? 'No chats yet.' : 'No chats match.'}</p>
-        ) : (
-          visible.map((item) => {
-            const active = item.key === selectedKey;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => onSelect(item)}
-                aria-current={active ? 'true' : undefined}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition ${active ? 'bg-dark-tertiary' : 'hover:bg-dark-secondary'}`}
-              >
-                <span
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center text-[13px] font-semibold ${
-                    item.kind === 'team'
-                      ? 'rounded-lg bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]'
-                      : 'rounded-full bg-accent-blue/12 text-accent-blue'
-                  }`}
-                >
-                  {initialsOf(item.name)}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-fg">{item.name}</span>
-                  <span className="block text-xs text-dark-muted">
-                    {item.kind === 'direct'
-                      ? 'Direct message'
-                      : `Team chat${item.memberCount ? ` · ${item.memberCount} member${item.memberCount === 1 ? '' : 's'}` : ''}`}
-                  </span>
-                </span>
-                {item.unread ? <span className="h-2 w-2 shrink-0 rounded-full bg-accent-blue" aria-label="Unread" /> : null}
-              </button>
-            );
-          })
-        )}
-        <p className="px-3 pt-4 text-xs leading-relaxed text-dark-muted">
-          Every project gets its own team chat. Direct messages with people show up here too.
-        </p>
-      </div>
-    </aside>
+      ) : error ? (
+        <p role="alert" className="alert">{error}</p>
+      ) : visible.length === 0 ? (
+        <p className="px-3.5 py-3 text-fg-secondary">{items.length === 0 ? 'No chats yet.' : 'No chats match.'}</p>
+      ) : (
+        groups.map(({ title, list }) =>
+          list.length === 0 ? null : (
+            <div key={title} className="mb-6">
+              <h2 className="mx-3.5 my-2.5 text-[18px] font-[650]">{title}</h2>
+              {list.map((item) => {
+                const active = item.key === selectedKey;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => onSelect(item)}
+                    aria-current={active ? 'true' : undefined}
+                    className={`flex w-full items-center gap-3.5 rounded-lg px-3.5 py-[13px] text-left ${active ? 'bg-dark-tertiary' : 'hover:bg-dark-secondary'}`}
+                  >
+                    <StripeStack lanes={item.kind === 'team' ? teamLanes(item.memberCount ?? 1) : parseLanes(item.id % 2 ? 'B' : 'C')} size={7} width={34} />
+                    <span className="min-w-0 flex-1">
+                      <strong className="block truncate text-[18px]">{item.name}</strong>
+                      <span className="block truncate text-[16px] text-fg-secondary">
+                        {item.kind === 'direct' ? 'Just the two of you' : item.memberCount === 1 ? 'Only you so far' : `${item.memberCount ?? 0} people`}
+                      </span>
+                    </span>
+                    {item.unread ? <span className="rounded-md bg-blue px-2 py-0.5 text-[15px] font-bold text-white">New</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          ),
+        )
+      )}
+    </nav>
   );
 }
+
+const TEAM = ['B', 'C', 'Y', 'S', 'N'];
+/** One bar per person, up to five. */
+export const teamLanes = (people: number) => parseLanes(TEAM.slice(0, Math.max(1, Math.min(TEAM.length, people))).join(','));

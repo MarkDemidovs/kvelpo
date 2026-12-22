@@ -5,8 +5,9 @@ import { useAuth } from '@clerk/nextjs';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import SignInRequired from '~/app/_components/SignInRequired';
-import { initialsOf } from '~/lib/chat-settings';
-import { api, errorText, primaryButton, secondaryButton } from '~/app/chats/[id]/settings/ui';
+import LaneHero, { type HeroLane } from '~/app/_components/LaneHero';
+import { api, errorText } from '~/app/chats/[id]/settings/ui';
+import { lanesFor } from '~/lib/cover';
 
 interface Invite {
   projectId: number;
@@ -54,47 +55,54 @@ export default function JoinPage() {
     setBusy(false);
   };
 
+  if (!invite) {
+    return (
+      <main className="wrap pb-28 pt-11" aria-busy={!error}>
+        {error ? (
+          <>
+            <h1 className="h1 max-w-[900px]">This link doesn&apos;t work.</h1>
+            <p className="lead-lg mb-7 mt-5 max-w-[560px]">{error}</p>
+            <Link href="/explore" className="btn btn-blue">Explore projects</Link>
+          </>
+        ) : (
+          <div className="h-[420px] animate-pulse rounded-xl bg-dark-tertiary" />
+        )}
+      </main>
+    );
+  }
+
+  const joined = invite.member || invite.requested;
+  const lanes = lanesFor('Navy', invite.memberCount, invite.member ? 0 : 1, () => invite.requested).map(
+    (lane, index): HeroLane => ({ ...lane, text: index === 0 ? invite.projectName : index < invite.memberCount ? 'Team member' : joined ? 'You' : '+ You' }),
+  );
+
   return (
-    <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-16 text-center">
-      {invite ? (
-        <div className="w-full rounded-[20px] border border-dark-subtle p-8">
-          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--btn-primary-bg)] text-xl font-semibold text-[var(--btn-primary-fg)]">
-            {initialsOf(invite.chatName)}
-          </span>
-          <h1 className="mt-4 break-words text-2xl font-bold tracking-tight text-fg">{invite.chatName}</h1>
-          <p className="mt-2 text-sm text-fg-secondary">
-            Team chat for {invite.projectName} · {invite.memberCount} member{invite.memberCount === 1 ? '' : 's'}
+    <main>
+      <section data-nav="white" className="relative overflow-hidden bg-navy text-white" style={{ ['--focus' as string]: '#FFC83D' }}>
+        <div className="wrap relative z-10 min-h-[470px] !pt-[30px]">
+          <h1 className="h-hero max-w-[780px] [overflow-wrap:anywhere]">{invite.member ? `You're already in ${invite.projectName}.` : 'There is a line for you.'}</h1>
+          <p className="mb-[26px] mt-5 max-w-[580px] text-[21px] leading-[1.45]">
+            {invite.member
+              ? 'Your team chat is one click away.'
+              : `You're invited to ${invite.projectName}. ${invite.memberCount === 1 ? '1 person is' : `${invite.memberCount} people are`} already in. The team will see your name and public profile.`}
           </p>
-          <div className="mt-6">
+          {error ? <p role="alert" className="alert mb-4 max-w-[580px]">{error}</p> : null}
+          <div aria-live="polite" className="flex flex-wrap items-center gap-x-3.5 gap-y-3">
             {invite.member ? (
-              <Link href={`/chats?chat=${invite.projectId}`} className={primaryButton}>
-                Open the chat
-              </Link>
+              <Link href={`/chats?chat=${invite.projectId}`} className="btn btn-white btn-lg">Open chat</Link>
             ) : invite.requested ? (
-              <p className="text-sm text-fg">Request sent. You’ll get a notification when it’s approved.</p>
+              <p className="text-[22px] font-[650]">You asked to join. The answer comes to your inbox.</p>
             ) : (
               <>
-                <button type="button" onClick={() => void join()} disabled={busy} className={primaryButton}>
-                  {busy ? 'Working...' : invite.needsApproval ? 'Ask to join' : 'Join the team'}
-                </button>
-                <p className="mt-3 text-xs leading-relaxed text-dark-muted">
-                  The team will see your name and public profile.
-                </p>
+                <button type="button" onClick={() => void join()} disabled={busy} className="btn btn-white btn-lg">{busy ? 'One moment...' : invite.needsApproval ? 'Ask to join' : 'Join the team'}</button>
+                <Link href={`/projects/${invite.projectId}`} className="btn btn-glass btn-lg">Look at the project</Link>
               </>
             )}
           </div>
-          {error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
         </div>
-      ) : error ? (
-        <>
-          <p className="text-[15px] text-fg-secondary">{error}</p>
-          <Link href="/" className={`${secondaryButton} mt-4`}>
-            Explore projects
-          </Link>
-        </>
-      ) : (
-        <div className="h-48 w-full animate-pulse rounded-[20px] bg-dark-tertiary" />
-      )}
+        <div className="h-[350px] max-md:hidden" />
+        <LaneHero route="hero" lanes={lanes} background="Navy" label={`The ${invite.projectName} team as stripes`} />
+      </section>
     </main>
   );
 }

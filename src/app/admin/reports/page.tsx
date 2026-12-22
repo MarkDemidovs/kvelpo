@@ -63,23 +63,23 @@ export default async function AdminReportsPage() {
     const openCount = openCounts.get(`${report.targetType}:${report.targetId}`) ?? 0;
 
     return (
-      <li key={report.id} className="card-raised p-5">
+      <li key={report.id} className="row !py-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-danger-bg px-2.5 py-0.5 text-xs font-semibold text-danger">
+              <span className="badge !bg-coral !text-navy">
                 {isReportReason(report.reason) ? REPORT_REASONS[report.reason] : report.reason}
               </span>
-              <span className="text-xs uppercase tracking-wide text-dark-muted">{isProject ? "Project" : "Profile"}</span>
+              <span className="small">{isProject ? "Project" : "Profile"}</span>
               {report.status === "open" && openCount > 1 ? (
                 <span className="text-xs font-semibold text-warning">{openCount} open reports</span>
               ) : null}
             </div>
             {targetName === undefined ? (
-              <p className="text-[15px] font-semibold text-dark-muted">Deleted project #{report.targetId}</p>
+              <p className="text-[20px] font-[650] text-dark-muted">Deleted project #{report.targetId}</p>
             ) : (
-              <Link href={targetHref} target="_blank" className="block truncate text-[15px] font-semibold text-fg hover:text-accent-blue">
-                {targetName} ↗
+              <Link href={targetHref} target="_blank" className="h4 block [overflow-wrap:anywhere] hover:text-accent-blue">
+                {targetName}
               </Link>
             )}
             {report.details ? <p className="whitespace-pre-line text-sm text-fg-secondary">{report.details}</p> : null}
@@ -94,7 +94,7 @@ export default async function AdminReportsPage() {
               )}{" "}
               on {report.createdAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Riga" })}
               {report.resolvedAt
-                ? ` · resolved ${report.resolvedAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Riga" })}`
+                ? `, resolved ${report.resolvedAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Riga" })}`
                 : ""}
             </p>
           </div>
@@ -105,26 +105,26 @@ export default async function AdminReportsPage() {
   };
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <h1 className="text-3xl font-bold tracking-tight text-fg">Reports</h1>
-      <p className="mt-2 text-fg-secondary">
+    <main className="wrap wrap-narrow pb-28 pt-11">
+      <h1 className="h1">Reports</h1>
+      <p className="lead mt-3.5 max-w-[68ch]">
         Review what people have flagged. Open the item, take action if needed (e.g. contact the owner or delete it from the
         database), then mark the report resolved.
       </p>
 
-      <section className="mt-8">
-        <p className="label-eyebrow">Open ({openReports.length})</p>
+      <section className="mt-14">
+        <h2 className="h2-sm">Open ({openReports.length})</h2>
         {openReports.length === 0 ? (
-          <div className="card-raised mt-4 p-8 text-center text-fg-secondary">No open reports. 🎉</div>
+          <p className="lead mt-3">No open reports.</p>
         ) : (
-          <ul className="mt-4 space-y-3">{openReports.map(renderReport)}</ul>
+          <ul className="mt-2">{openReports.map(renderReport)}</ul>
         )}
       </section>
 
       {resolvedReports.length > 0 ? (
-        <section className="mt-10">
-          <p className="label-eyebrow">Recently resolved</p>
-          <ul className="mt-4 space-y-3 opacity-70">{resolvedReports.map(renderReport)}</ul>
+        <section className="mt-[72px]">
+          <h2 className="h2-sm">Recently resolved</h2>
+          <ul className="mt-2">{resolvedReports.map(renderReport)}</ul>
         </section>
       ) : null}
     </main>

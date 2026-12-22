@@ -61,15 +61,15 @@ export default function WithdrawContract({ showHeading = true }: { showHeading?:
     }
   };
 
-  const shell = "rounded-2xl border border-dark-subtle bg-dark-card p-5 text-fg";
-  const heading = showHeading ? <p className="text-sm font-semibold">{t("wdTitle")}</p> : null;
+  const shell = "text-fg";
+  const heading = showHeading ? <h2 className="h2-sm mb-3">{t("wdTitle")}</h2> : null;
 
   if (!isLoaded) return null;
   if (!isSignedIn) {
     return (
       <div className={shell}>
         {heading}
-        <p className="mt-2 text-sm text-fg-secondary">{t("wdNeedSignIn")}</p>
+        <p className="mt-2 max-w-[62ch] text-fg-secondary">{t("wdNeedSignIn")}</p>
       </div>
     );
   }
@@ -81,7 +81,7 @@ export default function WithdrawContract({ showHeading = true }: { showHeading?:
         ? fill(t("wdDoneRefund"), { amount: money(result.refunded, result.currency) })
         : t("wdDoneNoRefund");
     return (
-      <div className={`${shell} !bg-success-bg`}>
+      <div className={`${shell} panel`}>
         {heading}
         <p className="mt-2 text-sm text-fg">{fill(t("wdDone"), { refund: refundText })}</p>
       </div>
@@ -92,7 +92,7 @@ export default function WithdrawContract({ showHeading = true }: { showHeading?:
     return (
       <div className={shell}>
         {heading}
-        <p className="mt-2 text-sm text-fg-secondary">{t("wdLoading")}</p>
+        <p className="mt-2 max-w-[62ch] text-fg-secondary">{t("wdLoading")}</p>
       </div>
     );
   }
@@ -100,40 +100,40 @@ export default function WithdrawContract({ showHeading = true }: { showHeading?:
   return (
     <div className={shell}>
       {heading}
-      <p className="mt-2 text-sm text-fg-secondary">{t("wdIntro")}</p>
+      <p className="mt-2 max-w-[62ch] text-fg-secondary">{t("wdIntro")}</p>
 
-      {check.state === "no_subscription" ? <p className="mt-3 text-sm text-fg-secondary">{t("wdNoPro")}</p> : null}
-      {check.state === "expired" ? <p className="mt-3 text-sm text-fg-secondary">{fill(t("wdEnded"), { date: day(check.deadline) })}</p> : null}
+      {check.state === "no_subscription" ? <p className="mt-3 max-w-[62ch] text-fg-secondary">{t("wdNoPro")}</p> : null}
+      {check.state === "expired" ? <p className="mt-3 max-w-[62ch] text-fg-secondary">{fill(t("wdEnded"), { date: day(check.deadline) })}</p> : null}
       {check.state === "support_needed" ? (
-        <p className="mt-3 text-sm text-fg-secondary">{fill(t("wdSupportNeeded"), { email: COMPANY.legalEmail })}</p>
+        <p className="mt-3 max-w-[62ch] text-fg-secondary">{fill(t("wdSupportNeeded"), { email: COMPANY.legalEmail })}</p>
       ) : null}
 
       {check.state === "eligible" ? (
         <>
-          <p className="mt-3 text-sm text-fg-secondary">{fill(t("wdOpenUntil"), { date: day(check.deadline) })}</p>
+          <p className="mt-3 max-w-[62ch] text-fg-secondary">{fill(t("wdOpenUntil"), { date: day(check.deadline) })}</p>
           {!confirming ? (
             <button type="button" onClick={() => setConfirming(true)} className="btn-secondary mt-4 !px-5 !py-2.5 text-sm">
               {t("wdButton")}
             </button>
           ) : (
-            <div className="mt-4 rounded-xl bg-dark-tertiary p-4">
-              <p className="text-sm font-semibold">{t("wdConfirmTitle")}</p>
-              <p className="mt-2 text-sm text-fg-secondary">
+            <div className="mt-4 panel max-w-[640px]">
+              <p className="text-[19px] font-[650]">{t("wdConfirmTitle")}</p>
+              <p className="mt-2 max-w-[62ch] text-fg-secondary">
                 {check.refundAmount > 0
                   ? fill(t("wdConfirmBody"), { amount: money(check.refundAmount, check.currency) })
                   : t("wdConfirmBodyNone")}
               </p>
-              {failed ? <p className="mt-3 text-sm text-danger">{fill(t("wdFailed"), { email: COMPANY.legalEmail })}</p> : null}
+              {failed ? <p className="mt-3 font-bold text-danger">{fill(t("wdFailed"), { email: COMPANY.legalEmail })}</p> : null}
               <div className="mt-4 flex flex-wrap gap-3">
                 <button
                   type="button"
                   onClick={() => void withdraw()}
                   disabled={working}
-                  className="btn-primary !px-5 !py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+                  className="btn btn-blue"
                 >
                   {working ? t("wdWorking") : t("wdConfirmBtn")}
                 </button>
-                <button type="button" onClick={() => setConfirming(false)} disabled={working} className="btn-secondary !px-5 !py-2.5 text-sm">
+                <button type="button" onClick={() => setConfirming(false)} disabled={working} className="btn btn-soft">
                   {t("wdKeep")}
                 </button>
               </div>
@@ -142,8 +142,8 @@ export default function WithdrawContract({ showHeading = true }: { showHeading?:
         </>
       ) : null}
 
-      <p className="mt-4 text-xs">
-        <Link href={lang === "lv" ? "/lv/withdrawal" : "/withdrawal"} className="text-accent-blue hover:underline">
+      <p className="mt-4">
+        <Link href={lang === "lv" ? "/lv/withdrawal" : "/withdrawal"} className="link-inline">
           {t("wdModelLink")}
         </Link>
       </p>

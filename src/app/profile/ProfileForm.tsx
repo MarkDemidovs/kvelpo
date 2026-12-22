@@ -1,360 +1,106 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
-import { UserButton, useUser } from "@clerk/nextjs";
-import { deleteAccountAction } from "~/app/actions/delete-account";
+import { useState, type FormEvent } from "react";
 import SkillPicker from "~/app/_components/SkillPicker";
-import { ProfileFormSkeleton } from "~/app/_components/Skeleton";
-import ExperienceSection from "./ExperienceSection";
-import { ProfilePreviewCard, ProfilePreviewFull, type PreviewProfile } from "./ProfilePreview";
 
-type MembershipType = "free" | "pro" | "team";
-
-interface ProfileData {
-  id: number;
-  clerkUserId: string;
+export interface ProfileData {
   fullName: string | null;
   bio: string | null;
-  avatarUrl: string | null;
   isPublic: boolean;
-  membership: MembershipType;
+  membership: "free" | "pro" | "team";
+  browsePrivately?: boolean;
   skills: string[];
   link1: string | null;
   link2: string | null;
   link3: string | null;
 }
 
-const fieldClass =
-  "mt-1.5 block w-full rounded-xl border border-dark-subtle bg-dark-tertiary px-3.5 py-2.5 text-fg placeholder-dark-muted focus:border-accent-blue focus:outline-none focus:ring-1 focus:ring-accent-blue";
+const MAX_SKILLS = 15;
 
-export default function ProfileForm() {
-  const { user } = useUser();
-  const [loading, setLoading] = useState(true);
+/** Name, skills, bio, links and who can see the profile. */
+export default function ProfileForm({ profile }: { profile: ProfileData }) {
+  const [fullName, setFullName] = useState(profile.fullName ?? "");
+  const [bio, setBio] = useState(profile.bio ?? "");
+  const [isPublic, setIsPublic] = useState(profile.isPublic ?? true);
+  const [skills, setSkills] = useState<string[]>(Array.isArray(profile.skills) ? profile.skills.filter((skill) => typeof skill === "string").slice(0, MAX_SKILLS) : []);
+  const [links, setLinks] = useState([profile.link1 ?? "", profile.link2 ?? "", profile.link3 ?? ""]);
+  const [choosing, setChoosing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [fullName, setFullName] = useState("");
-  const [bio, setBio] = useState("");
-  const [isPublic, setIsPublic] = useState(true);
-  const [membership, setMembership] = useState<MembershipType>("free");
-  const [skills, setSkills] = useState<string[]>([]);
-  const [expanded, setExpanded] = useState(false);
-  const [link1, setLink1] = useState("");
-  const [link2, setLink2] = useState("");
-  const [link3, setLink3] = useState("");
-  const [deletePending, setDeletePending] = useState(false);
-  const [previewing, setPreviewing] = useState(false);
-  const [ownProjects, setOwnProjects] = useState<{ id: number; name: string }[]>([]);
+  const change = <T,>(setter: (value: T) => void) => (value: T) => {
+    setter(value);
+    setSaved(false);
+  };
 
-  useEffect(() => {
-    const loadProfile = async () => {
-      try {
-        const res = await fetch("/api/profile");
-        if (!res.ok) {
-          throw new Error(`Failed to load profile: ${res.status}`);
-        }
-
-        const data = (await res.json()) as ProfileData;
-        setFullName(data.fullName ?? "");
-        setBio(data.bio ?? "");
-        setIsPublic(data.isPublic ?? true);
-        setMembership(data.membership ?? "free");
-        setSkills(Array.isArray(data.skills) ? data.skills.filter((skill): skill is string => typeof skill === "string").slice(0, 15) : []);
-        setLink1(data.link1 ?? "");
-        setLink2(data.link2 ?? "");
-        setLink3(data.link3 ?? "");
-      } catch (err) {
-        setError(String(err));
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    void loadProfile();
-
-    // Public projects shown in the preview.
-    fetch("/api/projects?mode=own&limit=100")
-      .then((res) => (res.ok ? (res.json() as Promise<{ id: number; name: string; isPublic: boolean; isDraft?: boolean }[]>) : []))
-      .then((rows) =>
-        setOwnProjects(Array.isArray(rows) ? rows.filter((row) => row.isPublic && !row.isDraft).map((row) => ({ id: row.id, name: row.name })) : []),
-      )
-      .catch(() => undefined);
-  }, []);
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const save = async (event: FormEvent) => {
     event.preventDefault();
     setSaving(true);
     setError(null);
-
     try {
       const res = await fetch("/api/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fullName,
-          bio,
-          isPublic,
-          // membership is managed via Stripe subscriptions — handled separately
-          skills,
-          link1,
-          link2,
-          link3,
-        }),
+        // Membership is managed through Stripe, never from here.
+        body: JSON.stringify({ fullName, bio, isPublic, skills, link1: links[0], link2: links[1], link3: links[2] }),
       });
-
       if (!res.ok) {
-        const bodyText = await res.text();
-        throw new Error(`Save failed: ${res.status}${bodyText ? `: ${bodyText}` : ""}`);
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error ?? "Your profile wasn't saved. Please try again.");
       }
-
-      await res.json() as ProfileData;
+      setSaved(true);
     } catch (err) {
-      setError(String(err));
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDeleteAccount = async () => {
-    if (!window.confirm("This will delete your account and associated project data. Continue?")) {
-      return;
-    }
-
-    setDeletePending(true);
-    setError(null);
-
-    try {
-      await deleteAccountAction();
-    } catch (err) {
-      setError(String(err));
-    } finally {
-      setDeletePending(false);
-    }
-  };
-
-  if (loading) {
-    return <ProfileFormSkeleton />;
-  }
-
-  const displayName = fullName.trim().length > 0 ? fullName.trim() : (user?.fullName ?? "");
-  const initials =
-    displayName
-      .split(/\s+/)
-      .map((part) => part[0])
-      .join("")
-      .slice(0, 2)
-      .toUpperCase() || "?";
-
-  const previewProfile: PreviewProfile = {
-    name: displayName,
-    bio,
-    skills,
-    links: [
-      { label: "Website", url: link1 },
-      { label: "Portfolio", url: link2 },
-      { label: "Another link", url: link3 },
-    ],
-    imageUrl: user?.imageUrl,
-    projects: ownProjects,
-    isPublic,
-    memberSince: user?.createdAt ?? null,
-  };
-
-  if (previewing) {
-    return <ProfilePreviewFull profile={previewProfile} onBack={() => setPreviewing(false)} />;
-  }
-
   return (
-    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-10">
-    <div className="space-y-6 text-fg">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight md:text-[30px]">Edit profile</h1>
-          <p className="mt-1 text-[15px] text-fg-secondary">This is what shows up when someone views your profile.</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={() => setPreviewing(true)} className="btn-secondary !px-4 !py-2 text-sm lg:hidden">
-            Preview
-          </button>
-          <div className="hidden md:block">
-            <UserButton />
-          </div>
-        </div>
+    <form onSubmit={(event) => void save(event)} className="mt-[22px] grid gap-[22px]">
+      <div>
+        <label htmlFor="profile-name" className="field-label">Name</label>
+        <input id="profile-name" value={fullName} onChange={(event) => change(setFullName)(event.target.value)} autoComplete="name" className="field" />
       </div>
-
-      {error ? <div className="rounded-xl bg-danger-bg p-3 text-sm text-danger">{error}</div> : null}
-
-      <form onSubmit={handleSubmit} className="card-raised !transform-none space-y-7 p-5 sm:p-7">
-        <div className="flex flex-col items-center gap-2 text-center">
-          <span className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-accent-blue/15 text-3xl font-bold text-accent-blue">
-            {user?.imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={user.imageUrl} alt="" className="h-full w-full object-cover" />
-            ) : (
-              initials
-            )}
-          </span>
-          <p className="text-xs text-dark-muted">Your photo comes from the account you signed in with.</p>
-        </div>
-
-        <label className="block">
-          <span className="text-sm font-medium text-fg">Full name</span>
-          <input
-            className={fieldClass}
-            value={fullName}
-            onChange={(event) => setFullName(event.target.value)}
-            placeholder="Your display name"
-          />
-        </label>
-
-        <label className="block">
-          <span className="text-sm font-medium text-fg">Bio</span>
-          <textarea
-            className={fieldClass}
-            value={bio}
-            onChange={(event) => setBio(event.target.value)}
-            rows={4}
-            placeholder="A short description about you"
-          />
-          <span className="mt-1.5 block text-xs text-dark-muted">Tell people what you do and what you&apos;d like to work on.</span>
-        </label>
-
-        <div>
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="text-sm font-medium text-fg">Skills</p>
-            <span className="text-sm text-dark-muted">{skills.length} of 15</span>
-          </div>
-          <p className="mt-0.5 text-xs text-dark-muted">Pick up to 15 so the right projects can find you.</p>
-
-          {skills.length > 0 ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {skills.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  onClick={() => setSkills(skills.filter((selected) => selected !== name))}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--btn-primary-bg)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--btn-primary-fg)]"
-                  aria-label={`Remove ${name}`}
-                >
-                  {name}
-                  <span aria-hidden="true" className="opacity-70">×</span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          <button
-            type="button"
-            onClick={() => setExpanded(!expanded)}
-            className="mt-3 text-sm font-semibold text-accent-blue"
-          >
-            {expanded ? "Hide skill list" : skills.length > 0 ? "Add or change skills" : "Choose skills"}
-          </button>
-
-          {expanded ? (
-            <div className="mt-3">
-              <SkillPicker selected={skills} max={15} onChange={setSkills} />
-
-              {skills.length >= 15 ? (
-                <p className="mt-4 text-sm text-danger">Max 15 skills selected. Remove one to add another.</p>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-
-        <div>
-          <p className="text-lg font-semibold text-fg">Links</p>
-          <div className="mt-3 space-y-4">
-            {[
-              { label: "Website", value: link1, set: setLink1, placeholder: "https://yourwebsite.com" },
-              { label: "Portfolio", value: link2, set: setLink2, placeholder: "https://" },
-              { label: "Another link", value: link3, set: setLink3, placeholder: "https://" },
-            ].map((field) => (
-              <label key={field.label} className="block">
-                <span className="text-sm font-medium text-fg">{field.label}</span>
-                <input
-                  className={fieldClass}
-                  value={field.value}
-                  onChange={(event) => field.set(event.target.value)}
-                  placeholder={field.placeholder}
-                />
-              </label>
+      <div>
+        <p className="field-label">Skills, up to {MAX_SKILLS}</p>
+        {skills.length > 0 ? (
+          <div className="chips mb-2">
+            {skills.map((skill) => (
+              <button key={skill} type="button" onClick={() => change(setSkills)(skills.filter((name) => name !== skill))} aria-label={`Remove ${skill}`} className="chip gap-2">
+                {skill}<span aria-hidden="true">&times;</span>
+              </button>
             ))}
           </div>
-        </div>
-
-        <div className="divide-y divide-dark-subtle rounded-2xl border border-dark-subtle">
-          <div className="flex items-center justify-between gap-4 px-4 py-3.5">
-            <div>
-              <p className="text-[15px] font-semibold text-fg">Public profile</p>
-              <p className="mt-0.5 text-xs text-dark-muted">Anyone can see your profile and project history.</p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isPublic}
-              aria-label="Public profile"
-              onClick={() => setIsPublic(!isPublic)}
-              className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${isPublic ? "bg-accent-blue" : "bg-dark-tertiary"}`}
-            >
-              <span
-                className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${isPublic ? "left-[1.375rem]" : "left-0.5"}`}
-              />
-            </button>
-          </div>
-          <div className="flex items-center justify-between gap-4 px-4 py-3.5">
-            <div>
-              <p className="text-[15px] font-semibold text-fg">Membership</p>
-              <p className="mt-0.5 text-xs text-dark-muted">You&apos;re on the {membership === "free" ? "Free" : "Pro"} plan.</p>
-            </div>
-            <Link href="/profile/subscription" className="btn-secondary !px-4 !py-2 text-sm">Manage plan</Link>
-          </div>
-        </div>
-
-        <button type="submit" disabled={saving} className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50">
-          {saving ? "Saving..." : "Save changes"}
-        </button>
-      </form>
-
-      <ExperienceSection />
-
-      <div className="card-raised space-y-4 p-7">
-        <div>
-          <p className="text-sm font-medium text-fg">Privacy &amp; legal</p>
-          <p className="text-xs text-fg-secondary">Manage your consent and review the policies that apply to your account.</p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Link href="/consent" className="btn-secondary !px-4 !py-2 text-sm">Consent center</Link>
-          <Link href="/cookies" className="btn-secondary !px-4 !py-2 text-sm">Cookie policy</Link>
-          <Link href="/terms" className="btn-secondary !px-4 !py-2 text-sm">Terms of service</Link>
-          <Link href="/privacy" className="btn-secondary !px-4 !py-2 text-sm">Privacy policy</Link>
-        </div>
-
-        <p className="text-xs text-dark-muted">
-          You accepted the Terms of Service and Privacy Policy when you started using kvelpo. Your acceptance is saved to your account.
-        </p>
+        ) : null}
+        <button type="button" onClick={() => setChoosing(!choosing)} aria-expanded={choosing} className="link">{choosing ? "Close the list" : skills.length > 0 ? "Add skills" : "Choose skills"}</button>
+        {choosing ? <div className="mt-2"><SkillPicker selected={skills} max={MAX_SKILLS} onChange={change(setSkills)} /></div> : null}
       </div>
-
-      <div className="rounded-2xl border border-danger/40 bg-danger-bg p-6">
-        <p className="text-[15px] font-semibold text-danger">Delete account</p>
-        <p className="mt-2 text-sm leading-relaxed text-fg-secondary">
-          This cancels any active subscription and permanently removes your profile. Some activity in other people&apos;s projects is kept but no longer tied to your name.
-        </p>
-        <button
-          type="button"
-          onClick={() => void handleDeleteAccount()}
-          disabled={deletePending}
-          className="mt-4 inline-flex items-center justify-center rounded-full border border-danger/40 px-5 py-2.5 text-sm font-semibold text-danger transition hover:bg-danger-bg disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {deletePending ? "Deleting account..." : "Delete my account"}
-        </button>
+      <div>
+        <label htmlFor="profile-bio" className="field-label">About you</label>
+        <textarea id="profile-bio" value={bio} onChange={(event) => change(setBio)(event.target.value)} className="field" />
       </div>
-    </div>
-    <aside className="hidden lg:sticky lg:top-20 lg:block">
-      <ProfilePreviewCard profile={previewProfile} onOpenFull={() => setPreviewing(true)} />
-    </aside>
-    </div>
+      <fieldset>
+        <legend className="field-label">Links</legend>
+        <div className="grid gap-2">
+          {["Website", "Portfolio", "Another link"].map((label, index) => (
+            <input key={label} type="url" aria-label={label} placeholder={`${label}, https://`} value={links[index]} onChange={(event) => change(setLinks)(links.map((link, i) => (i === index ? event.target.value : link)))} className="field" />
+          ))}
+        </div>
+      </fieldset>
+      <div className="row flex items-center justify-between gap-6 !pt-0">
+        <span>
+          <strong id="public-profile" className="block text-[20px]">Public profile</strong>
+          <span className="mt-[3px] block text-[17px] text-fg-secondary">Anyone can open your profile and see your name on teams.</span>
+        </span>
+        <button type="button" role="switch" aria-checked={isPublic} aria-labelledby="public-profile" onClick={() => change(setIsPublic)(!isPublic)} className="switch" />
+      </div>
+      {error ? <p role="alert" className="alert">{error}</p> : null}
+      <div className="flex flex-wrap items-center gap-4">
+        <button type="submit" disabled={saving} className="btn btn-blue">{saving ? "Saving..." : "Save profile"}</button>
+        {saved ? <span role="status" className="font-[650]">Saved</span> : null}
+      </div>
+    </form>
   );
 }

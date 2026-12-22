@@ -22,18 +22,12 @@ export default function SignInRequired({ title, message }: SignInRequiredProps) 
   }, [isLoaded, isSignedIn, openSignIn]);
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8 bg-dark-primary">
-      <div className="card-raised p-10 text-center">
-        <h1 className="text-2xl font-semibold text-fg mb-4">{title}</h1>
-        <p className="text-fg-secondary">{message}</p>
-        <button
-          type="button"
-          onClick={() => openSignIn({ forceRedirectUrl: window.location.href })}
-          className="btn-primary mt-6"
-        >
-          Sign in
-        </button>
-      </div>
+    <main className="wrap pb-28 pt-11">
+      <h1 className="h1 max-w-[900px]">{title}</h1>
+      <p className="lead-lg mt-5 max-w-[560px]">{message}</p>
+      <button type="button" onClick={() => openSignIn({ forceRedirectUrl: window.location.href })} className="btn btn-blue btn-lg mt-7">
+        Sign in
+      </button>
     </main>
   );
 }

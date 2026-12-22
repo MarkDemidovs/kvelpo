@@ -37,65 +37,64 @@ export default function TermsGateDialog() {
     });
   };
 
-  const box = "mt-0.5 h-4 w-4 shrink-0 accent-accent-blue";
+  const box = "h-[26px] w-[26px] shrink-0 accent-blue";
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="terms-gate-title"
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-scrim p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex overflow-y-auto bg-scrim p-4"
     >
-      <div className="card-raised my-auto w-full max-w-md p-7">
-        <p className="label-eyebrow">{t("gateEyebrow")}</p>
-        <h2 id="terms-gate-title" className="mt-3 text-2xl font-bold tracking-tight text-fg">
+      <div className="m-auto w-full max-w-lg rounded-xl bg-dark-primary p-7">
+        <h2 id="terms-gate-title" className="h2-sm">
           {t("gateTitle")}
         </h2>
-        <p className="mt-3 text-sm leading-relaxed text-fg-secondary">{t("gateBody")}</p>
+        <p className="lead mt-3">{t("gateBody")}</p>
 
-        <div className="mt-5 space-y-3 text-sm text-fg-secondary">
-          <label className="flex items-start gap-3">
+        <div className="mt-6 space-y-4">
+          <label className="flex items-start gap-3.5">
             <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} className={box} />
             <span>
               {t("gateAgree")}{" "}
-              <Link href={`${prefix}/terms`} target="_blank" className="text-accent-blue hover:underline">
+              <Link href={`${prefix}/terms`} target="_blank" className="link-inline">
                 {t("coTermsLink")}
               </Link>{" "}
               {t("gateAnd")}{" "}
-              <Link href={`${prefix}/privacy`} target="_blank" className="text-accent-blue hover:underline">
+              <Link href={`${prefix}/privacy`} target="_blank" className="link-inline">
                 {t("coPrivacyLink")}
               </Link>
               .
             </span>
           </label>
 
-          <fieldset className="space-y-2">
-            <legend className="mb-1 text-fg">{t("gateAgeLegend")}</legend>
-            <label className="flex items-center gap-3">
+          <fieldset className="space-y-3">
+            <legend className="mb-2 font-[650]">{t("gateAgeLegend")}</legend>
+            <label className="flex items-center gap-3.5">
               <input type="radio" name="age" checked={age === "teen"} onChange={() => setAge("teen")} className={box} />
               <span>{t("gateAge16")}</span>
             </label>
-            <label className="flex items-center gap-3">
+            <label className="flex items-center gap-3.5">
               <input type="radio" name="age" checked={age === "adult"} onChange={() => setAge("adult")} className={box} />
               <span>{t("gateAge18")}</span>
             </label>
-            <p className="text-xs text-dark-muted">{t("gateAgeNote")}</p>
+            <p className="small">{t("gateAgeNote")}</p>
           </fieldset>
         </div>
 
-        {error ? <p className="mt-4 rounded-md bg-danger-bg p-3 text-sm text-danger">{error}</p> : null}
+        {error ? <p className="alert mt-4">{error}</p> : null}
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mt-6 flex flex-wrap items-center gap-3.5">
           <button
             type="button"
             onClick={handleAccept}
             disabled={!agreed || age === null || pending}
-            className="btn-primary !px-6 disabled:cursor-not-allowed disabled:opacity-50"
+            className="btn btn-blue"
           >
             {pending ? t("gateSaving") : t("gateAccept")}
           </button>
           <SignOutButton redirectUrl="/">
-            <button type="button" className="btn-secondary !px-5 text-sm">
+            <button type="button" className="btn btn-soft">
               {t("gateDecline")}
             </button>
           </SignOutButton>

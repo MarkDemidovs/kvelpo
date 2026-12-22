@@ -40,13 +40,13 @@ export default function CheckoutConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-scrim p-4 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-[60] flex overflow-y-auto bg-scrim p-4"
       onMouseDown={(event) => event.target === event.currentTarget && !busy && onClose()}
     >
-      <div role="dialog" aria-modal="true" aria-label={title} className="max-h-full w-full max-w-md overflow-y-auto rounded-3xl bg-dark-primary p-6 shadow-[var(--shadow-card)]">
-        <h2 className="text-xl font-bold tracking-tight text-fg">{title}</h2>
-        <p className="mt-3 text-[15px] font-semibold text-fg">{priceLine}</p>
-        <div className="mt-2 space-y-2 text-sm leading-relaxed text-fg-secondary">
+      <div role="dialog" aria-modal="true" aria-label={title} className="m-auto w-full max-w-lg rounded-xl bg-dark-primary p-6">
+        <h2 className="h2-sm [overflow-wrap:anywhere]">{title}</h2>
+        <p className="mt-4 text-[19px] font-[650]">{priceLine}</p>
+        <div className="mt-2 space-y-2 text-fg-secondary">
           {detailLines.map((line) => (
             <p key={line}>{line}</p>
           ))}
@@ -56,22 +56,22 @@ export default function CheckoutConfirmDialog({
           <CheckoutConsents kind={kind} onChange={setConfirmation} />
         </div>
 
-        {error ? <p className="mt-4 rounded-xl bg-danger-bg p-3 text-sm text-danger">{error}</p> : null}
+        {error ? <p className="alert mt-4">{error}</p> : null}
 
-        <div className="mt-6 flex justify-end gap-3">
-          <button type="button" onClick={onClose} disabled={busy} className="btn-secondary !px-5 !py-2.5 text-sm">
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
+          <button type="button" onClick={onClose} disabled={busy} className="btn btn-soft">
             {t("coCancel")}
           </button>
           <button
             type="button"
             disabled={busy || !confirmation}
             onClick={() => confirmation && onConfirm(confirmation)}
-            className="btn-primary !px-5 !py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+            className="btn btn-blue"
           >
             {busy ? t("coOpening") : t("coPay")}
           </button>
         </div>
-        {!confirmation ? <p className="mt-3 text-right text-xs text-dark-muted">{t("coMustConfirm")}</p> : null}
+        {!confirmation ? <p className="mt-3 text-right small">{t("coMustConfirm")}</p> : null}
       </div>
     </div>
   );

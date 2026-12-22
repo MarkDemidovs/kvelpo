@@ -8,10 +8,9 @@ import { useState, type FormEvent, type ReactNode } from "react";
  * an admin and enforces it again on every action).
  */
 
-const fieldClass =
-  "mt-1.5 block w-full rounded-xl border border-dark-subtle bg-dark-tertiary px-3.5 py-2.5 text-sm text-fg placeholder-dark-muted focus:border-accent-blue focus:outline-none focus:ring-1 focus:ring-accent-blue";
+const fieldClass = "field";
 
-const barButton = "rounded-full border px-3.5 py-1.5 text-xs font-semibold transition disabled:opacity-60";
+const barButton = "chip";
 
 async function send(url: string, method: string, body: unknown): Promise<void> {
   const res = await fetch(url, {
@@ -58,29 +57,28 @@ function Dialog({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-scrim px-4 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex overflow-y-auto bg-scrim p-4" onClick={onClose}>
       <form
         onSubmit={handle}
         onClick={(e) => e.stopPropagation()}
-        className="card-raised w-full max-w-md space-y-4 p-6"
+        className="m-auto w-full max-w-lg rounded-xl bg-dark-primary space-y-4 p-6"
         role="dialog"
         aria-modal="true"
       >
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-warning">Admin</p>
-          <h2 className="mt-1 text-lg font-semibold text-fg">{title}</h2>
+          <h2 className="h3">{title}</h2>
           {description ? <p className="mt-1 text-sm text-fg-secondary">{description}</p> : null}
         </div>
         {children}
-        {error ? <p className="text-sm text-danger">{error}</p> : null}
+        {error ? <p role="alert" className="alert">{error}</p> : null}
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="btn-secondary !px-4 !py-2 text-sm">
+          <button type="button" onClick={onClose} className="btn btn-soft">
             Cancel
           </button>
           <button
             type="submit"
             disabled={pending}
-            className={`${danger ? "rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-red-500" : "btn-primary !px-4 !py-2 text-sm"} disabled:opacity-60`}
+            className={`${danger ? "btn btn-danger" : "btn btn-blue"}`}
           >
             {pending ? "Working..." : submitLabel}
           </button>
@@ -103,7 +101,7 @@ function ReasonField({
 }) {
   return (
     <label className="block">
-      <span className="text-sm font-medium text-fg-secondary">{label}</span>
+      <span className="field-label">{label}</span>
       <textarea className={fieldClass} rows={3} maxLength={1000} required={required} value={value} onChange={(e) => onChange(e.target.value)} />
     </label>
   );
@@ -142,15 +140,15 @@ export function AdminUserActions({
 
   return (
     <>
-      <button type="button" onClick={() => setDialog("warn")} className={`${barButton} border-warning/40 text-warning hover:bg-warning-bg`}>
+      <button type="button" onClick={() => setDialog("warn")} className={barButton}>
         Warn
       </button>
       {banned ? (
-        <button type="button" onClick={() => setDialog("unban")} className={`${barButton} border-success/40 text-success hover:bg-success-bg`}>
+        <button type="button" onClick={() => setDialog("unban")} className={barButton}>
           Unban
         </button>
       ) : (
-        <button type="button" onClick={() => setDialog("ban")} className={`${barButton} border-danger/40 text-danger hover:bg-danger-bg`}>
+        <button type="button" onClick={() => setDialog("ban")} className={barButton}>
           Ban
         </button>
       )}
@@ -195,8 +193,8 @@ export function AdminUserActions({
 
 function Bar({ children, note }: { children: ReactNode; note?: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-warning/40 bg-warning-bg px-4 py-3">
-      <span className="mr-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-warning">Admin</span>
+    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-warning-bg px-4 py-3">
+      <span className="mr-1 font-[650]">Admin</span>
       {children}
       {note ? <span className="ml-auto text-xs font-semibold text-danger">{note}</span> : null}
     </div>
@@ -232,13 +230,12 @@ export function AdminProjectBar({
 
   return (
     <Bar note={project.ownerBanned ? "Owner is banned: hidden from users" : undefined}>
-      <button type="button" onClick={openEdit} className={`${barButton} border-dark-subtle text-fg hover:bg-dark-tertiary`}>
+      <button type="button" onClick={openEdit} className={barButton}>
         Edit
       </button>
-      <button type="button" onClick={() => setDialog("delete")} className={`${barButton} border-danger/40 text-danger hover:bg-danger-bg`}>
+      <button type="button" onClick={() => setDialog("delete")} className={barButton}>
         Delete
       </button>
-      <span className="mx-1 h-4 w-px bg-dark-subtle" aria-hidden="true" />
       <span className="text-xs text-dark-muted">Owner:</span>
       <AdminUserActions userId={project.clerkUserId} userLabel={project.ownerLabel} banned={project.ownerBanned} projectId={project.id} onChanged={onEdited} />
 
@@ -255,15 +252,15 @@ export function AdminProjectBar({
           submitLabel="Save changes"
         >
           <label className="block">
-            <span className="text-sm font-medium text-fg-secondary">Name *</span>
+            <span className="field-label">Name *</span>
             <input className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} required maxLength={256} />
           </label>
           <label className="block">
-            <span className="text-sm font-medium text-fg-secondary">Description</span>
+            <span className="field-label">Description</span>
             <textarea className={fieldClass} rows={5} value={description} onChange={(e) => setDescription(e.target.value)} />
           </label>
-          <label className="flex items-center gap-2.5">
-            <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} className="h-4 w-4 accent-accent-blue" />
+          <label className="flex items-center gap-3.5">
+            <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} className="h-[26px] w-[26px] accent-blue" />
             <span className="text-sm text-fg">Public (visible to everyone)</span>
           </label>
           <ReasonField label="Reason (optional, shown to the owner)" value={reason} onChange={setReason} />

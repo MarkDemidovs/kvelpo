@@ -1,677 +1,333 @@
 "use client";
 
 import { useAuth, useClerk } from "@clerk/nextjs";
-import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
-import { ProjectDetailSkeleton } from "~/app/_components/Skeleton";
-import ReportButton from "~/app/_components/ReportButton";
+import { useParams, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { AdminProjectBar } from "~/app/_components/AdminControls";
-import BoostModal from "~/app/_components/BoostModal";
-import EditProjectModal from "~/app/_components/EditProjectModal";
+import Applicants, { personName, type Applicant } from "~/app/_components/Applicants";
+import { useInbox } from "~/app/_components/InboxContext";
+import LaneHero, { type HeroLane } from "~/app/_components/LaneHero";
 import MessageButton from "~/app/_components/MessageButton";
-import ProjectInsights from "~/app/_components/ProjectInsights";
 import ProBadge from "~/app/_components/ProBadge";
+import ReportButton from "~/app/_components/ReportButton";
+import { backgroundCss, coverOf, coverTextCss, lanesFor, navTone } from "~/lib/cover";
 
-interface RoleNeeded {
+interface Role {
   id: number;
   title: string;
   description: string | null;
   slotsNeeded: number;
 }
 
-interface Application {
-  id: number;
-  clerkUserId: string;
-  applicantFullName: string | null;
-  projectRoleNeededId: number;
+interface Teammate {
+  /** Null when this person isn't named to visitors. */
+  name: string | null;
+  userId: string | null;
   roleTitle: string | null;
-  status: string;
-  message: string | null;
-  createdAt: string;
-  updatedAt: string | null;
+  owner: boolean;
 }
 
 interface ProjectDetails {
   id: number;
   clerkUserId: string;
   userFullName: string | null;
-  avatarUrl: string | null;
   name: string;
   description: string | null;
   isPublic: boolean;
+  isDraft?: boolean;
   tags: string[];
   category?: string | null;
-  isDraft?: boolean;
   createdAt: string;
-  rolesNeeded: RoleNeeded[];
+  coverShape?: string | null;
+  coverBackground?: string | null;
+  rolesNeeded: Role[];
+  team: Teammate[];
   isOwner: boolean;
   featured?: boolean;
   ownerVerified?: boolean;
   boostedUntil?: string | null;
-  /** People already accepted onto the team. */
-  spotsFilled?: number;
-  applications?: Application[];
+  applications?: Applicant[];
   /** Only present for admins. */
   viewerIsAdmin?: boolean;
   ownerBanned?: boolean;
 }
 
-interface ApiErrorResponse {
-  error?: string;
-  message?: string;
+const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+/** More than this in the big heading area moves to "What it is" only. */
+const INTRO_LENGTH = 130;
+
+const firstName = (name: string) => name.split(/\s+/)[0] ?? name;
+
+function introOf(description: string | null) {
+  const text = description?.trim() ?? "";
+  if (text.length <= INTRO_LENGTH) return text;
+  const sentence = /^[^\n]*?[.!?](?=\s)/.exec(text)?.[0];
+  return sentence && sentence.length <= INTRO_LENGTH ? sentence : "";
 }
 
-type Tab = "overview" | "applications" | "insights";
-
-const timeAgo = (value: string) => {
-  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86_400_000);
-  if (days <= 0) return "today";
-  if (days === 1) return "yesterday";
-  if (days < 30) return `${days} days ago`;
-  return new Date(value).toLocaleDateString();
-};
-
-export default function ProjectDetailPage() {
-  const params = useParams<{ id: string }>();
+export default function ProjectPage() {
+  const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { isLoaded, isSignedIn } = useAuth();
   const { openSignIn } = useClerk();
+  const { applications: mine, refresh } = useInbox();
   const [project, setProject] = useState<ProjectDetails | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
-  const [applicationMessage, setApplicationMessage] = useState("");
-  const [isSubmittingApplication, setIsSubmittingApplication] = useState(false);
-  const [actionLoading, setActionLoading] = useState<number | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [tab, setTab] = useState<Tab>("overview");
-  const [boostOpen, setBoostOpen] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
-  const [publishing, setPublishing] = useState(false);
+  /** The open lane someone clicked: which role, and which of its lanes. */
+  const [picked, setPicked] = useState<{ roleId: number; seat: number } | null>(null);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [justSent, setJustSent] = useState(false);
+  const bandRef = useRef<HTMLElement>(null);
 
-  // Deep link: /projects/12?tab=insights
-  useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("tab");
-    if (requested === "applications" || requested === "insights") setTab(requested);
-  }, []);
-
-  const loadProject = async () => {
-    setIsLoading(true);
-    setError(null);
+  const load = useCallback(async () => {
     try {
-      const response = await fetch(`/api/projects/${params.id}`);
-      if (!response.ok) {
-        const data = (await response.json()) as ApiErrorResponse;
-        throw new Error(data.error ?? data.message ?? "Unable to load this project");
-      }
-      const data = (await response.json()) as ProjectDetails;
-      setProject(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setIsLoading(false);
+      const res = await fetch(`/api/projects/${id}`);
+      if (!res.ok) throw new Error(String(res.status));
+      setProject((await res.json()) as ProjectDetails);
+    } catch {
+      setLoadError(true);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
-    void loadProject();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.id]);
+    void load();
+  }, [load]);
 
-  const handleApply = async () => {
-    if (!selectedRoleId) return;
-    setIsSubmittingApplication(true);
-    setError(null);
-    try {
-      const response = await fetch(`/api/projects/${params.id}/applications`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectRoleNeededId: selectedRoleId, message: applicationMessage }),
-      });
-      if (!response.ok) {
-        const data = (await response.json()) as ApiErrorResponse;
-        throw new Error(data.error ?? data.message ?? "Failed to submit application");
-      }
-      setSelectedRoleId(null);
-      setApplicationMessage("");
-      await loadProject();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setIsSubmittingApplication(false);
-    }
-  };
+  // Links from the inbox and from Stripe: ?tab=insights and ?tab=applications
+  const isOwner = project?.isOwner ?? false;
+  useEffect(() => {
+    if (!isOwner) return;
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab === "insights") router.replace(`/projects/${id}/insights`);
+    if (tab === "applications") document.getElementById("applications")?.scrollIntoView();
+  }, [isOwner, id, router]);
 
-  const handleApplicationUpdate = async (applicationId: number, status: "accepted" | "rejected") => {
-    setActionLoading(applicationId);
-    setError(null);
-    try {
-      const response = await fetch(`/api/projects/${params.id}/applications/${applicationId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-      if (!response.ok) {
-        const data = (await response.json()) as ApiErrorResponse;
-        throw new Error(data.error ?? data.message ?? "Unable to update application");
-      }
-      await loadProject();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setActionLoading(null);
-    }
-  };
+  if (loadError && !project) {
+    return (
+      <main className="wrap pb-28 pt-11">
+        <h1 className="h1 max-w-[900px]">This project isn&apos;t here.</h1>
+        <p className="lead-lg mb-7 mt-5 max-w-[560px]">It may be private or taken down, or the link has a typo.</p>
+        <Link href="/explore" className="btn btn-blue">Explore projects</Link>
+      </main>
+    );
+  }
+  if (!project) {
+    return (
+      <main className="wrap pb-28 pt-11" aria-busy="true">
+        <div className="h-24 w-2/3 animate-pulse rounded-lg bg-dark-tertiary" />
+        <div className="mt-6 h-[480px] animate-pulse rounded-lg bg-dark-tertiary" />
+      </main>
+    );
+  }
 
-  const handleDeleteProject = async () => {
-    if (!window.confirm("Delete this project? This action cannot be undone.")) return;
-    setIsDeleting(true);
-    setError(null);
-    try {
-      const response = await fetch(`/api/projects/${params.id}`, { method: "DELETE" });
-      if (!response.ok) {
-        const data = (await response.json()) as ApiErrorResponse;
-        throw new Error(data.error ?? data.message ?? "Unable to delete project");
-      }
-      router.push("/");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-      setIsDeleting(false);
-    }
-  };
+  const { background } = coverOf(project);
+  const ownerName = personName(project.userFullName);
+  const roles = project.rolesNeeded;
+  const seats = roles.flatMap((role) => Array.from({ length: role.slotsNeeded }, (_, seat) => ({ role, seat })));
+  const pickedRole = roles.find((role) => role.id === picked?.roleId) ?? null;
+  const intro = introOf(project.description);
+  const canApply = !project.isOwner && !project.isDraft;
 
-  const publishDraft = async () => {
-    setPublishing(true);
-    setError(null);
-    try {
-      const response = await fetch(`/api/projects/${params.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isDraft: false }),
-      });
-      if (!response.ok) {
-        const data = (await response.json()) as ApiErrorResponse;
-        throw new Error(data.error ?? data.message ?? "Unable to post this project");
-      }
-      await loadProject();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setPublishing(false);
-    }
-  };
+  const applied = mine.filter((application) => application.projectId === project.id);
+  const membership = applied.find((application) => application.status === "accepted");
+  const waiting = applied.filter((application) => application.status === "pending");
 
-  const startApplying = (roleId: number) => {
+  const pick = (roleId: number, seat = 0, scroll = false) => {
     if (isLoaded && !isSignedIn) {
       openSignIn({ forceRedirectUrl: window.location.href });
       return;
     }
-    setSelectedRoleId(roleId);
+    setError(null);
+    setJustSent(false);
+    setPicked((current) => (!scroll && current?.roleId === roleId && current.seat === seat ? null : { roleId, seat }));
+    if (scroll) bandRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
-  const ownerName = project?.userFullName?.trim() ? project.userFullName.trim() : (project?.clerkUserId.slice(0, 12) ?? "");
-  const openSpots = project?.rolesNeeded.reduce((sum, role) => sum + role.slotsNeeded, 0) ?? 0;
-  const applications = project?.applications ?? [];
-  const pending = applications.filter((app) => app.status === "pending").length;
-  const accepted = applications.filter((app) => app.status === "accepted").length;
-  const joined = project?.spotsFilled ?? accepted;
-  const totalSpots = openSpots + joined;
-  const boostDaysLeft = project?.featured && project.boostedUntil ? Math.max(1, Math.ceil((new Date(project.boostedUntil).getTime() - Date.now()) / 86_400_000)) : null;
-  const chips = project ? [...(project.category ? [project.category] : []), ...project.tags].slice(0, 4) : [];
+  const team = project.team.length > 0 ? project.team : [{ name: ownerName, userId: project.clerkUserId, roleTitle: null, owner: true }];
+  const isPicked = (index: number) => seats[index]?.role.id === picked?.roleId && seats[index]?.seat === picked?.seat;
+  const lanes = lanesFor(background, team.length, seats.length, isPicked).map((lane, index): HeroLane => {
+    const member = team[index];
+    if (member) return { ...lane, text: member.owner ? ownerName : (member.name ?? member.roleTitle ?? "Team member") };
+    const seatIndex = index - team.length;
+    const { role, seat } = seats[seatIndex]!;
+    if (!canApply) return { ...lane, text: role.title };
+    return { ...lane, text: isPicked(seatIndex) ? `You, ${role.title}` : `+ ${role.title}`, pressed: isPicked(seatIndex), onClick: () => pick(role.id, seat) };
+  });
 
-  const rolesList = (withApply: boolean) =>
-    project?.rolesNeeded.length === 0 ? (
-      <p className="mt-4 text-sm text-fg-secondary">No roles are currently open for this project.</p>
-    ) : (
-      <div className="mt-4 divide-y divide-dark-subtle overflow-hidden rounded-2xl border border-dark-subtle">
-        {project?.rolesNeeded.map((role) => (
-          <div key={role.id} className="p-5">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-semibold text-fg">{role.title}</p>
-                <p className="mt-1 text-sm text-fg-secondary">{role.description ?? "No details provided."}</p>
-              </div>
-              <div className="flex items-center gap-4">
-                <span className="text-xs text-dark-muted">{role.slotsNeeded} spot{role.slotsNeeded !== 1 ? "s" : ""} left</span>
-                {withApply ? (
-                  <button type="button" onClick={() => startApplying(role.id)} className="btn-secondary !px-4 !py-2 text-sm">
-                    Apply
-                  </button>
-                ) : null}
-              </div>
-            </div>
+  const send = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!picked) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/projects/${id}/applications`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectRoleNeededId: picked.roleId, message }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error ?? "Your application couldn't be sent. Please try again.");
+      }
+      setJustSent(true);
+      setPicked(null);
+      setMessage("");
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
-            {withApply && selectedRoleId === role.id ? (
-              <div className="mt-4 rounded-2xl bg-dark-secondary p-4">
-                <label htmlFor={`apply-${role.id}`} className="text-sm font-medium text-fg">Message</label>
-                <textarea
-                  id={`apply-${role.id}`}
-                  value={applicationMessage}
-                  onChange={(e) => setApplicationMessage(e.target.value)}
-                  rows={3}
-                  className="mt-2 w-full rounded-xl border border-dark-subtle bg-dark-primary px-3 py-2 text-sm text-fg outline-none focus:border-accent-blue focus:ring-1 focus:ring-accent-blue"
-                  placeholder="Optional note for the project owner"
-                />
-                <div className="mt-3.5 flex justify-end gap-3">
-                  <button
-                    type="button"
-                    onClick={() => { setSelectedRoleId(null); setApplicationMessage(""); }}
-                    className="btn-secondary !px-4 !py-2 text-sm"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleApply()}
-                    disabled={isSubmittingApplication}
-                    className="btn-primary !px-4 !py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {isSubmittingApplication ? "Applying..." : "Submit application"}
-                  </button>
-                </div>
-              </div>
-            ) : null}
-          </div>
-        ))}
-      </div>
-    );
+  const post = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/projects/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isDraft: false }) });
+      if (!res.ok) throw new Error("The project couldn't be posted. Please try again.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  const aboutBlock = project ? (
-    <div>
-      <h2 className="text-xl font-semibold tracking-tight text-fg">About the project</h2>
-      <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-fg-secondary">
-        {project.description ?? "No description provided."}
-      </p>
-    </div>
-  ) : null;
-
-  const rolesBlock = project ? (
-    <div>
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-xl font-semibold tracking-tight text-fg">Open roles</h2>
-        <p className="text-xs text-dark-muted">{project.rolesNeeded.length} role{project.rolesNeeded.length === 1 ? "" : "s"} &middot; {openSpots} spot{openSpots === 1 ? "" : "s"}</p>
-      </div>
-      {rolesList(!project.isOwner)}
-    </div>
-  ) : null;
+  const empty = seats.length;
+  const emptyText = empty === 0 ? "The team is complete." : `${NUMBERS[empty] ?? empty} ${empty === 1 ? "stripe is" : "stripes are"} empty.`;
+  const pendingCount = project.applications?.filter((application) => application.status === "pending").length ?? 0;
 
   return (
-    <main className="min-h-screen bg-dark-primary pt-14 text-fg">
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-        <Link href={project?.isOwner ? "/projects" : "/"} className="inline-flex items-center gap-1.5 text-sm text-fg-secondary hover:text-fg">
-          <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden="true">
-            <line x1="19" y1="12" x2="5" y2="12" strokeLinecap="round" />
-            <polyline points="12 19 5 12 12 5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          {project?.isOwner ? "My projects" : "All projects"}
-        </Link>
+    <main>
+      {project.viewerIsAdmin ? <div className="h-[var(--nav-h)]" /> : null}
+      {project.viewerIsAdmin ? (
+        <div className="wrap pb-6">
+          <AdminProjectBar
+            project={{ id: project.id, name: project.name, description: project.description, isPublic: project.isPublic, clerkUserId: project.clerkUserId, ownerLabel: ownerName, ownerBanned: Boolean(project.ownerBanned) }}
+            onEdited={() => void load()}
+          />
+        </div>
+      ) : null}
 
-        {error ? (
-          <div className="mt-5 rounded-2xl bg-danger-bg p-4 text-sm text-danger">{error}</div>
-        ) : null}
+      <section
+        data-nav={project.viewerIsAdmin ? undefined : navTone(background)}
+        className="relative overflow-hidden"
+        style={{ background: backgroundCss(background), color: coverTextCss(background) }}
+      >
+        <div className="wrap relative z-10 min-h-[300px] pb-6 !pt-[22px]">
+          <h1 className="h-project max-w-[750px]" style={project.name.length > 24 ? { fontSize: "clamp(40px, 6vw, 84px)" } : undefined}>{project.name}</h1>
+          {intro ? <p className="mt-[18px] max-w-[540px] text-[22px] leading-[1.4] [overflow-wrap:anywhere]">{intro}</p> : null}
+          {project.isDraft || !project.isPublic || project.featured ? (
+            <p className="mt-3 text-[18px] font-[650]">{[project.isDraft ? "Draft" : !project.isPublic ? "Private" : null, project.featured ? "Sponsored" : null].filter(Boolean).join(", ")}</p>
+          ) : null}
+        </div>
+        <div className="h-[376px] max-md:hidden" />
+        <LaneHero route="proj" lanes={lanes} background={background} label={`The ${project.name} team as stripes`} />
+      </section>
 
-        {isLoading ? (
-          <div className="mt-5"><ProjectDetailSkeleton /></div>
-        ) : !project ? null : (
-          <>
-            {project.viewerIsAdmin ? (
-              <div className="mt-5">
-                <AdminProjectBar
-                  project={{
-                    id: project.id,
-                    name: project.name,
-                    description: project.description,
-                    isPublic: project.isPublic,
-                    clerkUserId: project.clerkUserId,
-                    ownerLabel: project.userFullName?.trim() ? project.userFullName.trim() : "this user",
-                    ownerBanned: Boolean(project.ownerBanned),
-                  }}
-                  onEdited={() => void loadProject()}
-                />
-              </div>
-            ) : null}
-
-            {project.isOwner && project.isDraft ? (
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-warning-bg p-4">
-                <div>
-                  <p className="text-sm font-semibold text-warning">This project is a draft</p>
-                  <p className="mt-0.5 text-sm text-fg-secondary">Only you can see it. Post it when you&apos;re ready for people to apply.</p>
-                </div>
-                <button type="button" onClick={() => void publishDraft()} disabled={publishing} className="btn-primary !px-5 !py-2.5 text-sm disabled:opacity-60">
-                  {publishing ? "Posting..." : "Post project"}
-                </button>
-              </div>
-            ) : null}
-
-            {chips.length > 0 ? (
-              <div className="mt-6 flex flex-wrap gap-2">
-                {chips.map((chip) => (
-                  <span key={chip} className="rounded-full bg-dark-tertiary px-3 py-1.5 text-xs text-fg-secondary">{chip}</span>
-                ))}
-              </div>
-            ) : null}
-
-            <div className="mt-4 flex flex-wrap items-end justify-between gap-5">
-              <div className="min-w-0">
-                <h1 className="text-[40px] font-bold leading-[1.05] tracking-tight text-fg sm:text-[56px]">{project.name}</h1>
-
-                {project.isOwner ? (
-                  <div className="mt-4 flex flex-wrap items-center gap-2.5 text-sm text-fg-secondary">
-                    {project.isDraft ? (
-                      <span className="rounded-full bg-warning-bg px-2.5 py-1 text-[11px] font-medium text-warning">Draft</span>
-                    ) : project.isPublic && openSpots > 0 ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-success-bg px-2.5 py-1 text-[11px] font-medium text-success">
-                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                        Recruiting
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-dark-tertiary px-2.5 py-1 text-[11px] font-medium text-fg-secondary">{project.isPublic ? "Not recruiting" : "Private"}</span>
-                    )}
-                    {project.featured ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-accent-blue/12 px-2.5 py-1 text-[11px] font-semibold text-accent-blue">
-                        Sponsored
-                        <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" /></svg>
-                      </span>
-                    ) : null}
-                    <span>Posted {timeAgo(project.createdAt)} &middot; {project.rolesNeeded.length} role{project.rolesNeeded.length === 1 ? "" : "s"} open</span>
-                  </div>
-                ) : (
-                  <div className="mt-5 flex items-center gap-3">
-                    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-accent-blue/12">
-                      {project.avatarUrl ? (
-                        <Image src={project.avatarUrl} alt="" width={40} height={40} className="h-full w-full object-cover" />
-                      ) : (
-                        <span className="flex h-full w-full items-center justify-center text-xs font-semibold uppercase text-accent-blue">{ownerName.slice(0, 2)}</span>
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <Link href={`/profile/${encodeURIComponent(project.clerkUserId)}`} className="truncate text-[15px] font-medium text-fg hover:text-accent-blue">
-                          {ownerName}
-                        </Link>
-                        {project.ownerVerified ? <ProBadge /> : null}
-                      </div>
-                      <p className="text-[13px] text-dark-muted">
-                        Project owner &middot; Posted {timeAgo(project.createdAt)}
-                        {project.featured ? " · Sponsored" : ""}
-                        {!project.isPublic ? " · Private" : ""}
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {project.isOwner ? (
-                <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteProject()}
-                    disabled={isDeleting}
-                    className="rounded-full px-3 py-2 text-sm font-medium text-danger transition hover:bg-danger-bg disabled:opacity-60"
-                  >
-                    {isDeleting ? "Deleting..." : "Delete"}
-                  </button>
-                  <button type="button" onClick={() => setEditOpen(true)} className="btn-secondary !px-5 !py-2.5 text-sm">
-                    Edit project
-                  </button>
-                  {project.isPublic && !project.isDraft ? (
-                    <button
-                      type="button"
-                      onClick={() => setBoostOpen(true)}
-                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-accent-blue px-5 py-2.5 text-sm font-semibold text-accent-fg transition hover:opacity-90 sm:flex-none"
-                    >
-                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" /></svg>
-                      {project.featured ? "Extend boost" : "Boost project"}
-                    </button>
-                  ) : null}
-                </div>
-              ) : (
-                <ReportButton targetType="project" targetId={project.id} targetLabel={project.name} />
-              )}
-            </div>
-
-            {!project.isOwner ? (
-              <p className="mt-5 flex items-center gap-2.5 rounded-xl bg-dark-secondary px-4 py-3 text-sm text-fg-secondary lg:hidden">
-                <svg className="h-4 w-4 text-dark-muted" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 20v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9.5 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM21 20v-1a4 4 0 00-3-3.9M16 4.1a3.5 3.5 0 010 6.8" /></svg>
-                {openSpots} spot{openSpots === 1 ? "" : "s"} open across {project.rolesNeeded.length} role{project.rolesNeeded.length === 1 ? "" : "s"}
-                {joined > 0 ? ` · ${joined} joined` : ""}
+      <section ref={bandRef} id="apply" aria-live="polite" className="band py-[34px]">
+        <div className="wrap">
+          {error ? <p role="alert" className="alert mb-5">{error}</p> : null}
+          {project.isOwner ? (
+            <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+              <p className="h3 leading-tight">
+                {project.isDraft ? "Only you can see this draft." : pendingCount > 0 ? `${pendingCount} ${pendingCount === 1 ? "person is" : "people are"} waiting for an answer.` : emptyText}
               </p>
-            ) : null}
-
-            {project.isOwner && boostDaysLeft !== null ? (
-              <div className={`mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 ${boostDaysLeft <= 2 ? "bg-warning-bg" : "bg-accent-blue/[0.08]"}`}>
-                <p className="text-sm text-fg">
-                  <span className="font-semibold">
-                    {boostDaysLeft <= 1 ? "Your boost ends today." : `Your boost ends in ${boostDaysLeft} days.`}
-                  </span>{" "}
-                  <span className="text-fg-secondary">
-                    {boostDaysLeft <= 2 ? "Extend it to stay at the top of Explore." : `It stays at the top of Explore until ${new Date(project.boostedUntil!).toLocaleDateString()}.`}
-                  </span>
-                </p>
-                <button type="button" onClick={() => setBoostOpen(true)} className="btn-secondary !px-4 !py-2 text-[13px]">
-                  Extend boost
-                </button>
+              <div className="flex flex-wrap gap-2">
+                {project.isDraft ? <button type="button" className="btn btn-white" disabled={busy} onClick={() => void post()}>{busy ? "Posting..." : "Post project"}</button> : null}
+                {!project.isDraft ? <Link href={`/chats?chat=${project.id}`} className="btn btn-white">Open chat</Link> : null}
+                {!project.isDraft ? <Link href={`/projects/${project.id}/insights`} className="btn btn-glass">Views and Boost</Link> : null}
+                <Link href={`/projects/${project.id}/edit`} className="btn btn-glass">Edit project</Link>
               </div>
-            ) : null}
-
-            {project.isOwner ? (
-              <>
-                <div className="mt-8 flex gap-6 border-b border-dark-subtle" role="tablist" aria-label="Project sections">
-                  {([
-                    ["overview", "Overview"],
-                    ["applications", `Applications${applications.length > 0 ? ` · ${applications.length}` : ""}`],
-                    ["insights", "Insights"],
-                  ] as const).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      role="tab"
-                      aria-selected={tab === value}
-                      onClick={() => setTab(value)}
-                      className={`-mb-px border-b-2 pb-3 text-sm font-medium transition ${
-                        tab === value ? "border-[var(--text)] text-fg" : "border-transparent text-fg-secondary hover:text-fg"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="mt-8">
-                  {tab === "overview" ? (
-                    <div className="grid gap-10 lg:grid-cols-[2fr_1fr] lg:items-start">
-                      <div className="flex flex-col gap-10">
-                        {aboutBlock}
-                        {rolesBlock}
-                      </div>
-                      <div className="rounded-2xl border border-dark-subtle p-5">
-                        <p className="label-eyebrow">Project info</p>
-                        <dl className="mt-4 space-y-3 text-sm">
-                          <div className="flex justify-between"><dt className="text-dark-muted">Created</dt><dd className="text-fg-secondary">{new Date(project.createdAt).toLocaleDateString()}</dd></div>
-                          <div className="flex justify-between"><dt className="text-dark-muted">Open spots</dt><dd className="text-fg-secondary">{openSpots}</dd></div>
-                          <div className="flex justify-between"><dt className="text-dark-muted">Visibility</dt><dd className="text-fg-secondary">{project.isPublic ? "Public" : "Private"}</dd></div>
-                          {project.category ? <div className="flex justify-between"><dt className="text-dark-muted">Category</dt><dd className="text-fg-secondary">{project.category}</dd></div> : null}
-                        </dl>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {tab === "applications" ? (
-                    applications.length === 0 ? (
-                      <div className="rounded-2xl bg-dark-secondary p-10 text-center text-sm text-fg-secondary">
-                        No applications yet. People who apply to your roles will show up here.
-                      </div>
-                    ) : (
-                      <div className="flex max-w-3xl flex-col gap-3">
-                        {applications.map((app) => (
-                          <div key={app.id} className="rounded-2xl border border-dark-subtle p-5">
-                            <div className="flex items-start justify-between gap-4">
-                              <div className="min-w-0">
-                                <Link href={`/profile/${encodeURIComponent(app.clerkUserId)}`} className="block truncate text-[15px] font-semibold text-fg hover:text-accent-blue">
-                                  {app.applicantFullName?.trim() ? app.applicantFullName.trim() : app.clerkUserId.slice(0, 12)}
-                                </Link>
-                                <p className="mt-0.5 text-[13px] text-dark-muted">Applied for {app.roleTitle ?? "a role"}</p>
-                              </div>
-                              {app.status === "pending" ? (
-                                <div className="flex shrink-0 gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => void handleApplicationUpdate(app.id, "rejected")}
-                                    disabled={actionLoading === app.id}
-                                    className="btn-secondary !px-4 !py-2 text-[13px] disabled:opacity-60"
-                                  >
-                                    Decline
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => void handleApplicationUpdate(app.id, "accepted")}
-                                    disabled={actionLoading === app.id}
-                                    className="btn-primary !px-4 !py-2 text-[13px] disabled:opacity-60"
-                                  >
-                                    Accept
-                                  </button>
-                                </div>
-                              ) : (
-                                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${app.status === "accepted" ? "bg-success-bg text-success" : "bg-dark-tertiary text-fg-secondary"}`}>
-                                  {app.status}
-                                </span>
-                              )}
-                            </div>
-                            {app.message ? <p className="mt-3 text-sm leading-relaxed text-fg-secondary">{app.message}</p> : null}
-                          </div>
-                        ))}
-                      </div>
-                    )
-                  ) : null}
-
-                  {tab === "insights" ? (
-                    <ProjectInsights
-                      projectId={project.id}
-                      applications={applications.length}
-                      pendingApplications={pending}
-                      spotsFilled={joined}
-                      spotsTotal={totalSpots}
-                      featured={Boolean(project.featured)}
-                      onBoost={() => setBoostOpen(true)}
-                    />
-                  ) : null}
-                </div>
-              </>
-            ) : (
-              <div className="mt-10 grid gap-10 lg:grid-cols-[2fr_1fr] lg:items-start">
-                <div className="flex flex-col gap-10">
-                  {aboutBlock}
-                  {rolesBlock}
-                </div>
-
-                <div className="hidden rounded-2xl border border-dark-subtle p-6 shadow-[var(--shadow-card)] lg:sticky lg:top-20 lg:block">
-                  <p className="text-2xl font-bold tracking-tight text-fg">
-                    {openSpots} spot{openSpots === 1 ? "" : "s"} open
-                  </p>
-                  <p className="mt-1 text-[13px] text-dark-muted">
-                    Across {project.rolesNeeded.length} role{project.rolesNeeded.length === 1 ? "" : "s"} &middot;{" "}
-                    {joined === 0 ? "No one has joined yet" : `${joined} ${joined === 1 ? "person has" : "people have"} joined`}
-                  </p>
-                  <div
-                    className="mt-4 h-1.5 overflow-hidden rounded-full bg-dark-tertiary"
-                    role="progressbar"
-                    aria-label="Spots filled"
-                    aria-valuemin={0}
-                    aria-valuemax={totalSpots}
-                    aria-valuenow={joined}
-                  >
-                    <div className="h-full rounded-full bg-accent-blue" style={{ width: `${totalSpots > 0 ? Math.round((joined / totalSpots) * 100) : 0}%` }} />
-                  </div>
-                  {project.rolesNeeded.length > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const first = project.rolesNeeded[0];
-                        if (first) startApplying(first.id);
-                        setTimeout(() => document.getElementById(`apply-${first?.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
-                      }}
-                      className="btn-primary mt-5 w-full"
-                    >
-                      Apply to join
-                    </button>
-                  ) : (
-                    <p className="mt-5 rounded-xl bg-dark-secondary p-3 text-sm text-fg-secondary">This project isn&apos;t looking for anyone right now.</p>
-                  )}
-                  <div className="mt-3">
-                    <MessageButton userId={project.clerkUserId} name={ownerName.split(" ")[0] ?? ownerName} />
-                  </div>
-                  <div className="my-5 h-px bg-dark-subtle" />
-                  <ul className="space-y-3 text-sm text-fg-secondary">
-                    <li className="flex items-center gap-2.5">
-                      <svg className="h-4 w-4 text-dark-muted" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-                      Posted {timeAgo(project.createdAt)}
-                    </li>
-                    <li className="flex items-center gap-2.5">
-                      <svg className="h-4 w-4 text-dark-muted" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 20v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9.5 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" /></svg>
-                      Team of {joined + 1} so far
-                    </li>
-                    {project.category ? (
-                      <li className="flex items-center gap-2.5">
-                        <svg className="h-4 w-4 text-dark-muted" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" /></svg>
-                        Category: {project.category}
-                      </li>
-                    ) : null}
-                  </ul>
+            </div>
+          ) : pickedRole ? (
+            <form onSubmit={(event) => void send(event)} className="flex flex-wrap items-start gap-x-16 gap-y-6">
+              <div className="flex-[1_1_280px]">
+                <h2 className="text-[38px] font-bold leading-[1.05] tracking-[-0.035em] [font-stretch:114%] [overflow-wrap:anywhere]">{pickedRole.title}</h2>
+                {pickedRole.description ? <p className="mt-2.5 text-[19px] text-[#E3E9FA]">{pickedRole.description}</p> : null}
+              </div>
+              <div className="min-w-0 flex-[2_1_460px] max-md:basis-full">
+                <label htmlFor="why" className="field-label">Why you? A few lines is enough.</label>
+                <textarea id="why" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Say what you have made before, and why this one." className="field" />
+                <div className="mt-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-3">
+                  <button type="submit" disabled={busy} className="btn btn-white">{busy ? "Sending..." : `Send to ${firstName(ownerName)}`}</button>
+                  <button type="button" onClick={() => setPicked(null)} className="link !text-white">Cancel</button>
                 </div>
               </div>
-            )}
+            </form>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+              <p className="h3 leading-tight">
+                {membership
+                  ? `You're on the team${membership.roleTitle ? `. You do ${membership.roleTitle}` : ""}.`
+                  : justSent
+                    ? `Sent. ${firstName(ownerName)} will answer in your inbox.`
+                    : waiting.length > 0
+                      ? `You applied for ${waiting.map((application) => application.roleTitle).filter(Boolean).join(" and ") || "a role"}. The answer comes to your inbox.`
+                      : empty > 0
+                        ? `${emptyText} Click ${empty === 1 ? "it" : "one"} to apply.`
+                        : emptyText}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {membership ? <Link href={`/chats?chat=${project.id}`} className="btn btn-white">Open chat</Link> : null}
+                {!membership && (justSent || waiting.length > 0) ? <Link href="/projects" className="btn btn-white">See your applications</Link> : null}
+                <MessageButton userId={project.clerkUserId} name={firstName(ownerName)} className="btn btn-glass" />
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
 
-            {!project.isOwner && project.rolesNeeded.length > 0 ? (
-              <>
-                {/* Phones: the actions stay reachable above the tab bar. */}
-                <div aria-hidden="true" className="h-24 lg:hidden" />
-                <div className={`fixed inset-x-0 z-30 flex gap-3 border-t border-dark-subtle bg-dark-primary px-4 py-3 lg:hidden ${isSignedIn ? "bottom-[calc(4.75rem+env(safe-area-inset-bottom))]" : "bottom-0"}`}>
-                  <div className="flex-1">
-                    <MessageButton userId={project.clerkUserId} name="" className="btn-secondary w-full !py-2.5 text-sm" />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const first = project.rolesNeeded[0];
-                      if (first) startApplying(first.id);
-                      setTimeout(() => document.getElementById(`apply-${first?.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
-                    }}
-                    className="btn-primary flex-1 !py-2.5 text-sm"
-                  >
-                    Apply to join
-                  </button>
+      {project.isOwner && project.applications ? <Applicants projectId={project.id} applicants={project.applications} onChanged={() => void load()} /> : null}
+
+      <div className="wrap flex flex-wrap items-start gap-[clamp(32px,5vw,80px)] pb-28 pt-[88px]">
+        <div className="min-w-0 flex-[2_1_540px] max-md:basis-full">
+          <h2 className="h2-sm">What it is</h2>
+          <p className="mt-[18px] max-w-[60ch] whitespace-pre-line text-[22px] leading-[1.5] [overflow-wrap:anywhere]">{project.description?.trim() ? project.description : "There is no description yet."}</p>
+
+          {roles.length > 0 ? (
+            <>
+              <h2 className="h2-sm mt-16">What each person will do</h2>
+              <ul className="mt-[18px]">
+                {roles.map((role) => (
+                  <li key={role.id} className="row flex flex-wrap gap-x-7 gap-y-1 text-[20px] leading-[1.4]">
+                    <strong className="flex-[0_0_200px] [overflow-wrap:anywhere]">{role.title}{role.slotsNeeded > 1 ? `, ${role.slotsNeeded} people` : ""}</strong>
+                    <span className="flex-[1_1_240px] text-fg-secondary [overflow-wrap:anywhere]">{role.description ?? `Ask ${firstName(ownerName)} about this one.`}</span>
+                    {canApply ? <button type="button" className="link" aria-label={`Apply for ${role.title}`} onClick={() => pick(role.id, 0, true)}>{picked?.roleId === role.id ? "Applying" : "Apply"}</button> : null}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
+
+        <aside className="min-w-0 flex-[1_1_260px]">
+          <h2 className="h2-sm">Team</h2>
+          <dl className="mt-3.5">
+            {team.map((member, index) => {
+              const name = member.owner ? ownerName : (member.name ?? "Team member");
+              return (
+                <div key={index} className="border-b border-dark-subtle py-3.5">
+                  <dt className="font-[650]">
+                    {member.userId ? <Link href={`/profile/${encodeURIComponent(member.userId)}`} className="hover:text-accent-blue hover:underline">{name}</Link> : name}
+                    {member.owner && project.ownerVerified ? <span className="ml-2"><ProBadge /></span> : null}
+                  </dt>
+                  <dd className="mt-0.5 text-fg-secondary">{member.owner ? (member.roleTitle ? `${member.roleTitle}, started it` : "Started it") : (member.roleTitle ?? "On the team")}</dd>
                 </div>
-              </>
-            ) : null}
-
-            {editOpen ? (
-              <EditProjectModal
-                project={project}
-                onClose={() => setEditOpen(false)}
-                onSaved={() => {
-                  setEditOpen(false);
-                  void loadProject();
-                }}
-              />
-            ) : null}
-
-            {boostOpen ? (
-              <BoostModal
-                project={{
-                  id: project.id,
-                  name: project.name,
-                  description: project.description,
-                  tags: project.tags,
-                  ownerName,
-                  openRoles: project.rolesNeeded.length,
-                }}
-                onClose={() => setBoostOpen(false)}
-              />
-            ) : null}
-          </>
-        )}
+              );
+            })}
+          </dl>
+          <p className="small mt-4">
+            Posted {new Date(project.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
+            {project.category ? ` in ${project.category}` : ""}
+          </p>
+          {project.tags.length > 0 ? <p className="small">Skills: {project.tags.join(", ")}</p> : null}
+          {!project.isOwner ? <ReportButton targetType="project" targetId={project.id} targetLabel={project.name} /> : null}
+        </aside>
       </div>
     </main>
   );

@@ -1,8 +1,12 @@
+"use client";
+
+import { useId } from "react";
 import { COMPANY } from "~/lib/company";
 import type { Lang } from "~/lib/i18n";
 
 /** The EU model withdrawal form (Directive 2011/83/EU, Annex I(B)), filled in for kvelpo. */
 export default function ModelWithdrawalForm({ lang = "en" }: { lang?: Lang }) {
+  const id = useId();
   const text =
     lang === "lv"
       ? {
@@ -15,6 +19,7 @@ export default function ModelWithdrawalForm({ lang = "en" }: { lang?: Lang }) {
           address: "Patērētāja adrese:",
           signature: "Patērētāja paraksts (tikai tad, ja veidlapa tiek iesniegta papīra formā):",
           date: "Datums:",
+          print: "Drukāt veidlapu",
         }
       : {
           title: "Model withdrawal form",
@@ -26,23 +31,26 @@ export default function ModelWithdrawalForm({ lang = "en" }: { lang?: Lang }) {
           address: "Address of consumer:",
           signature: "Signature of consumer (only if this form is notified on paper):",
           date: "Date:",
+          print: "Print this form",
         };
 
-  const line = "mt-3 border-b border-dark-subtle pb-1";
-
+  // Nothing typed here is sent or stored: the form is for printing or copying into an email.
   return (
-    <div className="rounded-xl border border-dark-subtle bg-dark-tertiary p-5 text-sm text-fg-secondary">
-      <p className="font-semibold text-fg">{text.title}</p>
-      <p className="mt-1 text-xs text-dark-muted">{text.note}</p>
-      <p className="mt-4">
-        <strong className="text-fg">{text.to}</strong> {COMPANY.name}, {COMPANY.address}, {COMPANY.legalEmail}
-      </p>
-      <p className="mt-3">{text.body}</p>
-      <p className={line}>{text.ordered}</p>
-      <p className={line}>{text.name}</p>
-      <p className={line}>{text.address}</p>
-      <p className={line}>{text.signature}</p>
-      <p className={line}>{text.date}</p>
+    <div className="panel print-form">
+      <h2 className="h4">{text.title}</h2>
+      <p className="mt-2.5 text-fg-secondary">{text.note}</p>
+      <p className="mt-4"><strong>{text.to}</strong> {COMPANY.name}, {COMPANY.address}, {COMPANY.legalEmail}</p>
+      <p className="mt-4">{text.body}</p>
+      <div className="mt-4 grid gap-4">
+        <input aria-label={text.body} className="field" />
+        {[text.ordered, text.name, text.address, text.signature, text.date].map((label, index) => (
+          <div key={label}>
+            <label htmlFor={`${id}-${index}`} className="field-label">{label}</label>
+            <input id={`${id}-${index}`} className="field" autoComplete="off" />
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={() => window.print()} className="btn btn-blue mt-5 print:hidden">{text.print}</button>
     </div>
   );
 }

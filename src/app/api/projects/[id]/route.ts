@@ -8,6 +8,8 @@ import { isBoosted } from "~/server/boost";
 import { recordProjectView } from "~/server/views";
 import { getTeam } from "~/server/team";
 import { isPro } from "~/lib/membership";
+import { isCoverBackground, isCoverShape } from "~/lib/cover";
+import { getPublicTeam } from "~/server/covers";
 
 export async function GET(
   request: Request,
@@ -39,6 +41,8 @@ export async function GET(
         ownerBannedAt: profiles.bannedAt,
         ownerMembership: profiles.membership,
         boostedUntil: projects.boostedUntil,
+        coverShape: projects.coverShape,
+        coverBackground: projects.coverBackground,
         rolesNeededCount: sql<number>`coalesce(sum(${projectRolesNeeded.slotsNeeded}), 0)`,
       })
       .from(projects)
@@ -97,7 +101,8 @@ export async function GET(
       .from(projectRolesNeeded)
       // Filled roles stay in the table (at 0 slots) so their applications
       // survive, but they're no longer open.
-      .where(and(eq(projectRolesNeeded.projectId, projectId), gt(projectRolesNeeded.slotsNeeded, 0)));
+      .where(and(eq(projectRolesNeeded.projectId, projectId), gt(projectRolesNeeded.slotsNeeded, 0)))
+      .orderBy(projectRolesNeeded.id);
 
     // How many people have joined (accepted): public, so visitors see "Team of N so far".
     const [{ joined } = { joined: 0 }] = await db
@@ -141,6 +146,7 @@ export async function GET(
     return Response.json({
       ...publicProject,
       spotsFilled: joined,
+      team: await getPublicTeam(projectId, userId),
       featured: isBoosted(project.boostedUntil),
       ownerVerified: isPro(ownerMembership),
       // Only admins learn about moderation state.
@@ -264,6 +270,8 @@ export async function PATCH(
     if (Array.isArray(body.tags)) {
       updates.tags = body.tags.filter((tag): tag is string => typeof tag === "string").slice(0, 3);
     }
+    if (isCoverShape(body.coverShape)) updates.coverShape = body.coverShape;
+    if (isCoverBackground(body.coverBackground)) updates.coverBackground = body.coverBackground;
     if (typeof body.isPublic === "boolean") {
       updates.isPublic = body.isPublic;
     }

@@ -10,8 +10,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/lv/terms", languages: { lv: "/lv/terms", en: "/terms" } },
 };
 
-const h2 = "text-xl font-semibold text-fg mb-4";
-const h3 = "font-semibold text-fg mb-2";
+const h2 = "h4 mb-3";
+const h3 = "mb-2 font-[650] text-fg";
 
 export default function TermsPageLv() {
   return (
@@ -115,13 +115,13 @@ export default function TermsPageLv() {
               </div>
               <div>
                 <h3 className={h3}>5.5. Kā iesniegt apelāciju</h3>
-                <p>Ja uzskatāt, ka lēmums bija nepareizs, varat iesniegt apelāciju 6 mēnešu laikā pēc tam, kad esat par to informēts. Sazinieties ar mums, izmantojot <Link href="/support" className="text-accent-blue hover:underline">atbalsta lapu</Link> vai rakstot uz {COMPANY.legalEmail}, norādiet, par kuru lēmumu ir runa un kāpēc nepiekrītat. Apelāciju izskata komandas loceklis, ja iespējams, cilvēks, kas nebija iesaistīts pirmajā lēmumā. Mēs cenšamies atbildēt 14 dienu laikā un paziņosim rezultātu un iemeslus. Ja kļūdījāmies, lēmumu atceļam (piemēram, atjaunojam saturu vai atceļam apturēšanu).</p>
+                <p>Ja uzskatāt, ka lēmums bija nepareizs, varat iesniegt apelāciju 6 mēnešu laikā pēc tam, kad esat par to informēts. Sazinieties ar mums, izmantojot <Link href="/support" className="link-inline">atbalsta lapu</Link> vai rakstot uz {COMPANY.legalEmail}, norādiet, par kuru lēmumu ir runa un kāpēc nepiekrītat. Apelāciju izskata komandas loceklis, ja iespējams, cilvēks, kas nebija iesaistīts pirmajā lēmumā. Mēs cenšamies atbildēt 14 dienu laikā un paziņosim rezultātu un iemeslus. Ja kļūdījāmies, lēmumu atceļam (piemēram, atjaunojam saturu vai atceļam apturēšanu).</p>
               </div>
               <div>
                 <h3 className={h3}>5.6. Kontaktpunkti</h3>
                 <ul className="list-disc pl-5 space-y-1">
                   <li><strong>Iestādēm</strong> (tostarp saskaņā ar ES Digitālo pakalpojumu aktu): {COMPANY.legalEmail}</li>
-                  <li><strong>Lietotājiem:</strong> <Link href="/support" className="text-accent-blue hover:underline">atbalsta lapa</Link> un tās saziņas veidlapa vai {COMPANY.legalEmail}</li>
+                  <li><strong>Lietotājiem:</strong> <Link href="/support" className="link-inline">atbalsta lapa</Link> un tās saziņas veidlapa vai {COMPANY.legalEmail}</li>
                   <li><strong>Valodas:</strong> latviešu un angļu</li>
                 </ul>
               </div>
@@ -267,8 +267,8 @@ export default function TermsPageLv() {
           <section>
             <h2 className={h2}>15. Sūdzības un strīdu risināšana</h2>
             <div className="space-y-3 text-sm">
-              <p>Ja kaut kas noiet greizi, lūdzu, vispirms sazinieties ar mums, izmantojot <Link href="/support" className="text-accent-blue hover:underline">atbalsta lapu</Link> vai {COMPANY.legalEmail}, un mēs mēģināsim to atrisināt.</p>
-              <p>Ja esat patērētājs Latvijā un nevaram vienoties, varat vērsties <a href={AUTHORITIES.consumerRights.url} className="text-accent-blue hover:underline" target="_blank" rel="noreferrer">Patērētāju tiesību aizsardzības centrā (PTAC)</a> un tā Patērētāju strīdu risināšanas komisijā. Varat vērsties arī tiesā.</p>
+              <p>Ja kaut kas noiet greizi, lūdzu, vispirms sazinieties ar mums, izmantojot <Link href="/support" className="link-inline">atbalsta lapu</Link> vai {COMPANY.legalEmail}, un mēs mēģināsim to atrisināt.</p>
+              <p>Ja esat patērētājs Latvijā un nevaram vienoties, varat vērsties <a href={AUTHORITIES.consumerRights.url} className="link-inline" target="_blank" rel="noreferrer">Patērētāju tiesību aizsardzības centrā (PTAC)</a> un tā Patērētāju strīdu risināšanas komisijā. Varat vērsties arī tiesā.</p>
             </div>
           </section>
 

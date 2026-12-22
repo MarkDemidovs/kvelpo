@@ -1,151 +1,176 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useAuth } from '@clerk/nextjs';
-import SignInRequired from '~/app/_components/SignInRequired';
-import { useInbox } from '~/app/_components/InboxContext';
-import { ProjectCardSkeletonGrid } from '~/app/_components/Skeleton';
+import { useAuth } from "@clerk/nextjs";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import Applicants, { type Applicant } from "~/app/_components/Applicants";
+import { useInbox } from "~/app/_components/InboxContext";
+import { CoverSkeletons, openSpots, ProjectCover, type CoverProject } from "~/app/_components/ProjectCover";
+import SignInRequired from "~/app/_components/SignInRequired";
+import Stripes from "~/app/_components/Stripes";
+import { needsText } from "~/lib/cover";
+import type { Lane, LaneColor } from "~/lib/stripes";
 
-interface Project {
-  id: number;
-  name: string;
-  description: string | null;
-  isPublic: boolean;
-  isDraft?: boolean;
-  tags: string[];
-  createdAt: string;
-  rolesNeededCount?: number;
-  featured?: boolean;
-  boostedUntil?: string | null;
+type Project = CoverProject & { isPublic: boolean; isDraft?: boolean; boostedUntil?: string | null };
+
+const TEAM_COLORS: LaneColor[] = ["B", "C", "Y", "S", "N"];
+const teamLanes = (project: Project): Lane[] =>
+  Array.from({ length: project.teamSize + openSpots(project.roles) }, (_, index) => ({ color: TEAM_COLORS[index % TEAM_COLORS.length]!, open: index >= project.teamSize }));
+
+function statusText(project: Project) {
+  const empty = openSpots(project.roles);
+  if (project.isDraft) return "A draft. Only you can see it.";
+  if (empty === 0) return project.teamSize === 1 ? "You started it. No open spots right now." : `All ${project.teamSize} of you, side by side.`;
+  const start = project.teamSize === 1 ? "You started it." : `${project.teamSize} of you so far.`;
+  return `${start} ${empty} ${empty === 1 ? "stripe is" : "stripes are"} still empty.`;
 }
 
-const timeAgo = (value: string) => {
-  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86_400_000);
-  if (days <= 0) return 'Posted today';
-  if (days === 1) return 'Posted yesterday';
-  return `Posted ${days} days ago`;
-};
-
-const PlusIcon = () => (
-  <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24" strokeLinecap="round" aria-hidden="true">
-    <path d="M12 5v14M5 12h14" />
-  </svg>
-);
+async function getList(url: string, signal?: AbortSignal) {
+  const res = await fetch(url, { signal });
+  const data = (await res.json().catch(() => null)) as unknown;
+  if (!res.ok || !Array.isArray(data)) throw new Error("Your projects couldn't be loaded. Please try again.");
+  return data as Project[];
+}
 
 export default function MyProjectsPage() {
   const { isLoaded, isSignedIn } = useAuth();
   const { applications } = useInbox();
-  const [owned, setOwned] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [owned, setOwned] = useState<Project[] | null>(null);
+  const [involved, setInvolved] = useState<Project[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [applicants, setApplicants] = useState<{ projectId: number; list: Applicant[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const [mine, others] = await Promise.all([getList("/api/projects?mode=own&limit=100", signal), getList("/api/projects?mode=involved&limit=100", signal)]);
+      setOwned(mine);
+      setInvolved(others);
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
 
   useEffect(() => {
     if (!isSignedIn) return;
     const controller = new AbortController();
-    setLoading(true);
-    fetch('/api/projects?mode=own&limit=100', { signal: controller.signal })
-      .then(async (res) => {
-        const data = (await res.json().catch(() => null)) as unknown;
-        if (!res.ok || !Array.isArray(data)) throw new Error(`Failed to load your projects (${res.status})`);
-        setOwned(data as Project[]);
-      })
-      .catch((err: unknown) => {
-        if (err instanceof Error && err.name === 'AbortError') return;
-        setError(err instanceof Error ? err.message : String(err));
-      })
-      .finally(() => setLoading(false));
+    void load(controller.signal);
     return () => controller.abort();
-  }, [isSignedIn]);
+  }, [isSignedIn, load]);
 
-  if (isLoaded && !isSignedIn) {
-    return <SignInRequired title="Sign in to see your projects" message="Projects you start or join show up here." />;
-  }
+  const selected = owned?.find((project) => project.id === selectedId) ?? owned?.[0] ?? null;
+  const currentId = selected?.id;
 
-  const joined = applications.filter((application) => application.status === 'accepted' && application.projectId);
+  useEffect(() => {
+    if (!currentId) return;
+    const controller = new AbortController();
+    fetch(`/api/projects/${currentId}`, { signal: controller.signal })
+      .then((res) => (res.ok ? (res.json() as Promise<{ applications?: Applicant[] }>) : null))
+      .then((data) => setApplicants({ projectId: currentId, list: data?.applications ?? [] }))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [currentId]);
+
+  if (isLoaded && !isSignedIn) return <SignInRequired title="Sign in to see your projects" message="Projects you start or join show up here." />;
+
+  const pendingFor = (projectId: number) => applications.filter((application) => application.projectId === projectId && application.status === "pending");
+  const acceptedFor = (projectId: number) => applications.find((application) => application.projectId === projectId && application.status === "accepted");
+  const waiting = involved.filter((project) => pendingFor(project.id).length > 0 && !acceptedFor(project.id));
+  const joined = involved.filter((project) => !waiting.includes(project));
 
   return (
-    <main className="min-h-screen bg-dark-primary pt-14 text-fg">
-      <div className="mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-[36px] font-bold tracking-tight text-fg sm:text-[44px]">My projects</h1>
-            <p className="mt-2 text-[15px] text-fg-secondary">Projects you started or joined, all in one place.</p>
-          </div>
-          <Link href="/?create=true" className="btn-primary !px-5 !py-2.5 text-sm">
-            <PlusIcon />
-            New project
-          </Link>
+    <main>
+      {error ? <div className="wrap pt-11"><p role="alert" className="alert">{error}</p></div> : null}
+
+      {owned === null && !error ? (
+        <div className="wrap pb-28 pt-11" aria-busy="true">
+          <div className="h-20 w-1/2 animate-pulse rounded-lg bg-dark-tertiary" />
+          <div className="mt-8 h-[360px] animate-pulse rounded-lg bg-dark-tertiary" />
         </div>
+      ) : null}
 
-        <section className="mt-10">
-          <p className="text-sm font-medium text-fg-secondary">Started by you &middot; {owned.length}</p>
-          {loading ? (
-            <div className="mt-4"><ProjectCardSkeletonGrid count={3} /></div>
-          ) : error ? (
-            <div className="mt-4 rounded-2xl bg-danger-bg p-6 text-center text-danger">{error}</div>
-          ) : owned.length === 0 ? (
-            <div className="mt-4 flex flex-col items-center rounded-3xl bg-dark-secondary px-6 py-14 text-center">
-              <h2 className="text-xl font-semibold tracking-tight text-fg">You haven&apos;t started a project yet</h2>
-              <p className="mt-2 max-w-sm text-sm text-fg-secondary">Post your idea and choose who joins your team.</p>
-              <Link href="/?create=true" className="btn-primary mt-6 !px-5 !py-2.5 text-sm">Post a project</Link>
-            </div>
-          ) : (
-            <div className="mt-4 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {owned.map((project) => {
-                const open = project.rolesNeededCount ?? 0;
-                return (
-                  <Link key={project.id} href={`/projects/${project.id}`} className="card-raised flex min-w-0 flex-col gap-3 p-5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-dark-tertiary px-2.5 py-1 text-[11px] font-medium text-fg-secondary">Owner</span>
-                      {project.isDraft ? (
-                        <span className="rounded-full bg-warning-bg px-2.5 py-1 text-[11px] font-medium text-warning">Draft</span>
-                      ) : !project.isPublic ? (
-                        <span className="rounded-full bg-dark-tertiary px-2.5 py-1 text-[11px] font-medium text-fg-secondary">Private</span>
-                      ) : open > 0 ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-success-bg px-2.5 py-1 text-[11px] font-medium text-success">
-                          <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                          Recruiting
-                        </span>
-                      ) : null}
-                      {project.featured ? (
-                        <span className="rounded-full bg-accent-blue/12 px-2.5 py-1 text-[11px] font-semibold text-accent-blue">
-                          Sponsored{project.boostedUntil ? ` · ends in ${Math.max(1, Math.ceil((new Date(project.boostedUntil).getTime() - Date.now()) / 86_400_000))}d` : ''}
-                        </span>
-                      ) : null}
-                    </div>
-                    <h3 className="text-[18px] font-semibold tracking-tight text-fg">{project.name}</h3>
-                    <p className="line-clamp-2 text-sm leading-snug text-fg-secondary">{project.description ?? 'No description provided.'}</p>
-                    <div className="mt-auto flex items-center justify-between border-t border-dark-subtle pt-3.5 text-[13px]">
-                      <span className="text-dark-muted">{timeAgo(project.createdAt)} &middot; {open} role{open === 1 ? '' : 's'} open</span>
-                      <span className="font-semibold text-accent-blue">Manage &rarr;</span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </section>
+      {owned?.length === 0 ? (
+        <>
+          <div className="wrap pt-11">
+            <h1 className="h1 max-w-[900px]">You haven&apos;t started anything yet.</h1>
+            <p className="lead-lg mb-7 mt-5 max-w-[560px]">Post an idea and this becomes your line. Everyone who joins runs next to it.</p>
+            <Link href="/new" className="btn btn-blue btn-lg">New project</Link>
+          </div>
+          <div className="mt-4"><Stripes route="wide" lanes="-B" background="White" height="clamp(230px, 28vw, 440px)" label="One empty stripe" /></div>
+        </>
+      ) : null}
 
-        <section className="mt-12">
-          <p className="text-sm font-medium text-fg-secondary">Joined &middot; {joined.length}</p>
-          {joined.length === 0 ? (
-            <p className="mt-4 rounded-2xl bg-dark-secondary p-6 text-sm text-fg-secondary">
-              Projects you join will show up here. <Link href="/" className="font-semibold text-accent-blue hover:underline">Browse projects</Link> and apply to a role.
+      {selected ? (
+        <>
+          <div className="wrap pt-11">
+            {owned!.length > 1 ? (
+              <div role="group" aria-label="Your projects" className="chips mb-8">
+                {owned!.map((project) => (
+                  <button key={project.id} type="button" aria-pressed={project.id === selected.id} onClick={() => setSelectedId(project.id)} className="chip">{project.name}</button>
+                ))}
+              </div>
+            ) : null}
+            <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+              <h1 className="h1 min-w-0"><Link href={`/projects/${selected.id}`} className="hover:text-accent-blue">{selected.name}</Link></h1>
+              <div className="flex flex-wrap items-center gap-3">
+                {selected.isDraft ? (
+                  <Link href={`/projects/${selected.id}`} className="btn btn-blue">Open draft</Link>
+                ) : (
+                  <>
+                    <Link href={`/chats?chat=${selected.id}`} className="btn btn-blue">Open chat</Link>
+                    <Link href={`/projects/${selected.id}/insights`} className="btn btn-soft">Views and Boost</Link>
+                  </>
+                )}
+                <Link href={`/projects/${selected.id}/edit`} className="btn btn-soft">Edit project</Link>
+              </div>
+            </div>
+            <p aria-live="polite" className="mt-3.5 text-[22px] leading-[1.4] text-fg-secondary">
+              {statusText(selected)}
+              {!selected.isDraft && !selected.isPublic ? " It's private, so it isn't in Explore." : ""}
+              {selected.featured ? " It's sponsored right now." : ""}
             </p>
-          ) : (
-            <div className="mt-4 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {joined.map((application) => (
-                <Link key={application.id} href={`/projects/${application.projectId}`} className="card-raised flex min-w-0 flex-col gap-2 p-5">
-                  <span className="w-fit rounded-full bg-success-bg px-2.5 py-1 text-[11px] font-medium text-success">Member</span>
-                  <h3 className="text-[18px] font-semibold tracking-tight text-fg">{application.projectName ?? 'Project'}</h3>
-                  <p className="text-sm text-fg-secondary">{application.roleTitle ?? 'Team member'}</p>
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+          </div>
+          <div className="mt-4 pb-16">
+            <Stripes key={selected.id} route="wide" lanes={teamLanes(selected)} background="White" height="clamp(230px, 28vw, 440px)" label={`The ${selected.name} team as stripes`} />
+          </div>
+          {applicants?.projectId === selected.id ? <Applicants key={selected.id} projectId={selected.id} applicants={applicants.list} onChanged={() => void load()} /> : null}
+        </>
+      ) : null}
+
+      {owned !== null || involved.length > 0 ? (
+        <div className="wrap grid gap-x-6 gap-y-14 pb-28 pt-16 md:grid-cols-2">
+          <section className="min-w-0">
+            <h2 className="h2-sm mb-6">You joined</h2>
+            {joined.length === 0 ? (
+              <p className="lead">Nothing yet. <Link href="/explore" className="link-inline">Find an empty stripe</Link> and apply.</p>
+            ) : (
+              <div className="grid gap-12">
+                {joined.map((project) => {
+                  const role = acceptedFor(project.id)?.roleTitle;
+                  return (
+                    <ProjectCover key={project.id} project={project} height="300px" needs={`${role ? `You do ${role}. ` : ""}${needsText(project.roles)}.`}>
+                      <Link href={`/chats?chat=${project.id}`} className="btn btn-soft mt-3.5">Open chat</Link>
+                    </ProjectCover>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+          <section className="min-w-0">
+            <h2 className="h2-sm mb-6">You applied</h2>
+            {owned === null ? <CoverSkeletons count={1} height={300} /> : waiting.length === 0 ? (
+              <p className="lead">No open applications. You can apply to up to 3 projects at a time.</p>
+            ) : (
+              <div className="grid gap-12">
+                {waiting.map((project) => (
+                  <ProjectCover key={project.id} project={project} height="300px" needs={`For ${pendingFor(project.id).map((application) => application.roleTitle ?? "a role").join(" and ")}. Waiting for an answer.`} />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }

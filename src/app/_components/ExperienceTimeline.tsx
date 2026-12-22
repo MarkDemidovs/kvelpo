@@ -1,39 +1,22 @@
 import type { ReactNode } from "react";
 import { formatExperienceRange, type Experience } from "~/lib/experience";
 
-interface ExperienceTimelineProps {
+/** Work history as plain rows. Shared by the public profile and settings, so no client-only hooks here. */
+export default function ExperienceTimeline({ items, renderActions }: {
   items: Experience[];
-  /** Extra controls shown next to each entry (e.g. edit/delete in the editor). */
+  /** Extra controls next to each entry (edit and delete in settings). */
   renderActions?: (item: Experience) => ReactNode;
-}
-
-// LinkedIn-style vertical timeline. Shared by the public profile (server) and
-// the profile editor (client), so it must stay free of client-only hooks.
-export default function ExperienceTimeline({ items, renderActions }: ExperienceTimelineProps) {
+}) {
   return (
-    <ol className="relative mt-4 border-l border-dark-subtle pl-6">
+    <ol>
       {items.map((item) => (
-        <li key={item.id} className="relative pb-7 last:pb-0">
-          <span
-            className={`absolute -left-[31px] top-1.5 h-3 w-3 rounded-full border-2 ${
-              item.endDate ? "border-dark-subtle bg-dark-tertiary" : "border-accent-blue bg-accent-blue"
-            }`}
-            aria-hidden="true"
-          />
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-[15px] font-semibold text-fg">{item.title}</p>
-              <p className="mt-0.5 text-sm text-fg-secondary">
-                {item.organization}
-                {item.location ? <span className="text-dark-muted"> · {item.location}</span> : null}
-              </p>
-              <p className="mt-1 text-xs text-dark-muted">{formatExperienceRange(item.startDate, item.endDate)}</p>
-            </div>
-            {renderActions ? <div className="flex shrink-0 gap-2">{renderActions(item)}</div> : null}
+        <li key={item.id} className="row !py-[18px]">
+          <div className="flex flex-wrap items-start justify-between gap-x-6">
+            <p className="text-[19px] font-[650] leading-[1.4] [overflow-wrap:anywhere]">{item.title}, {item.organization}</p>
+            {renderActions ? <span className="flex gap-4">{renderActions(item)}</span> : null}
           </div>
-          {item.description ? (
-            <p className="mt-2.5 whitespace-pre-line text-sm leading-relaxed text-fg-secondary">{item.description}</p>
-          ) : null}
+          <p className="mt-[3px] text-fg-secondary">{item.location ? `${item.location}, ` : ""}{formatExperienceRange(item.startDate, item.endDate)}</p>
+          {item.description ? <p className="mt-2 whitespace-pre-line text-[17px] text-fg-secondary [overflow-wrap:anywhere]">{item.description}</p> : null}
         </li>
       ))}
     </ol>

@@ -67,7 +67,7 @@ export default function ReportButton({ targetType, targetId, targetLabel }: Repo
   return (
     <>
       {submitted ? (
-        <span className="text-xs text-dark-muted" role="status">
+        <span className="small mt-2 block" role="status">
           Thanks, we received your report and will review this {noun}.
           {isSignedIn ? " You'll get a notification when we have." : emailed ? " We emailed you a confirmation." : ""}
         </span>
@@ -75,34 +75,31 @@ export default function ReportButton({ targetType, targetId, targetLabel }: Repo
         <button
           type="button"
           onClick={open}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-dark-muted transition hover:text-danger"
+className="link link-quiet"
         >
-          <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M4 21V4m0 0h11l-1.5 4L15 12H4" />
-          </svg>
           Report {noun}
         </button>
       )}
 
       {isOpen ? (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-scrim px-4 backdrop-blur-sm" onClick={close}>
+        <div className="fixed inset-0 z-[60] flex bg-scrim overflow-y-auto p-4" onClick={close}>
           <form
             onSubmit={handleSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="card-raised w-full max-w-md space-y-4 p-6"
+            className="card-raised m-auto w-full max-w-md space-y-4 p-6"
             role="dialog"
             aria-modal="true"
             aria-labelledby="report-dialog-title"
           >
             <div>
-              <h2 id="report-dialog-title" className="text-lg font-semibold text-fg">
+              <h2 id="report-dialog-title" className="h4">
                 Report {noun}
               </h2>
               <p className="mt-1 truncate text-sm text-fg-secondary">{targetLabel}</p>
             </div>
 
             <fieldset className="space-y-2">
-              <legend className="mb-2 text-sm font-medium text-fg-secondary">What&apos;s wrong?</legend>
+              <legend className="field-label">What&apos;s wrong?</legend>
               {(Object.entries(REPORT_REASONS) as [ReportReason, string][]).map(([value, label]) => (
                 <label
                   key={value}
@@ -116,7 +113,7 @@ export default function ReportButton({ targetType, targetId, targetLabel }: Repo
                     value={value}
                     checked={reason === value}
                     onChange={() => setReason(value)}
-                    className="accent-accent-blue"
+                    className="h-5 w-5 accent-blue"
                   />
                   {label}
                 </label>
@@ -124,26 +121,26 @@ export default function ReportButton({ targetType, targetId, targetLabel }: Repo
             </fieldset>
 
             <label className="block">
-              <span className="text-sm font-medium text-fg-secondary">Anything else we should know? (optional)</span>
+              <span className="field-label">Anything else we should know? (optional)</span>
               <textarea
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
                 rows={3}
                 maxLength={MAX_REPORT_DETAILS}
-                className="mt-1.5 block w-full rounded-xl border border-dark-subtle bg-dark-tertiary px-3.5 py-2.5 text-sm text-fg placeholder-dark-muted focus:border-accent-blue focus:outline-none focus:ring-1 focus:ring-accent-blue"
+                className="field"
               />
             </label>
 
             {!isSignedIn ? (
               <label className="block">
-                <span className="text-sm font-medium text-fg-secondary">Your email (optional)</span>
+                <span className="field-label">Your email (optional)</span>
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   maxLength={320}
                   autoComplete="email"
-                  className="mt-1.5 block w-full rounded-xl border border-dark-subtle bg-dark-tertiary px-3.5 py-2.5 text-sm text-fg placeholder-dark-muted focus:border-accent-blue focus:outline-none focus:ring-1 focus:ring-accent-blue"
+                  className="field"
                 />
                 <span className="mt-1 block text-xs text-dark-muted">Only used to confirm we got your report and to tell you when we&apos;ve reviewed it. We delete it then.</span>
               </label>
@@ -160,13 +157,13 @@ export default function ReportButton({ targetType, targetId, targetLabel }: Repo
               className="absolute left-[-9999px] h-0 w-0 opacity-0"
             />
 
-            {error ? <p className="text-sm text-danger">{error}</p> : null}
+            {error ? <p role="alert" className="alert">{error}</p> : null}
 
             <div className="flex justify-end gap-3">
-              <button type="button" onClick={close} className="btn-secondary !px-4 !py-2 text-sm">
+              <button type="button" onClick={close} className="btn btn-soft">
                 Cancel
               </button>
-              <button type="submit" disabled={submitting} className="btn-primary !px-4 !py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60">
+              <button type="submit" disabled={submitting} className="btn btn-blue">
                 {submitting ? "Sending..." : "Send report"}
               </button>
             </div>

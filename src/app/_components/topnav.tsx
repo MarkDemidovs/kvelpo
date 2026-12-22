@@ -2,65 +2,47 @@
 
 import { SignInButton, Show, useAuth, useClerk, useUser } from "@clerk/nextjs";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useInbox } from "./InboxContext";
 import Logo from "./Logo";
 import ThemeToggle from "./ThemeToggle";
 
-const iconProps = {
-  className: "h-[18px] w-[18px] shrink-0",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 1.8,
-  viewBox: "0 0 24 24",
-  strokeLinecap: "round" as const,
-  strokeLinejoin: "round" as const,
-};
+const LINKS = [
+  { href: "/explore", label: "Explore", members: false },
+  { href: "/fuel", label: "Fuel", members: false },
+  { href: "/projects", label: "My projects", members: true },
+  { href: "/chats", label: "Messages", members: true },
+];
 
-const tabClass = (active: boolean) =>
-  `rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
-    active ? "bg-dark-tertiary text-fg" : "text-fg-secondary hover:text-fg"
-  }`;
+function isActive(href: string, pathname: string, signedIn: boolean) {
+  // Signed-in people land on Explore, and every project page belongs to it.
+  if (href === "/explore") return pathname === "/explore" || /^\/projects\/./.test(pathname) || (pathname === "/" && signedIn);
+  if (href === "/projects") return pathname === "/projects";
+  return pathname.startsWith(href);
+}
 
-function Initials({ name }: { name: string }) {
+function initialsOf(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  const text = (parts.length > 1 ? `${parts[0]![0]}${parts[parts.length - 1]![0]}` : (parts[0] ?? "?").slice(0, 2)).toUpperCase();
-  return <span className="text-[11px] font-semibold text-accent-blue">{text}</span>;
+  return (parts.length > 1 ? `${parts[0]![0]}${parts[parts.length - 1]![0]}` : (parts[0] ?? "?").slice(0, 2)).toUpperCase();
 }
 
-function Avatar({ imageUrl, name, className = "h-8 w-8" }: { imageUrl?: string | null; name: string; className?: string }) {
+function MenuLink({ href, children, onClick, count = 0 }: { href: string; children: ReactNode; onClick: () => void; count?: number }) {
   return (
-    <span className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent-blue/12 ${className}`}>
-      {imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={imageUrl} alt="" className="h-full w-full object-cover" />
-      ) : (
-        <Initials name={name} />
-      )}
-    </span>
-  );
-}
-
-function MenuLink({ href, icon, children, onClick, trailing }: { href: string; icon: ReactNode; children: ReactNode; onClick: () => void; trailing?: ReactNode }) {
-  return (
-    <Link href={href} onClick={onClick} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-fg transition-colors hover:bg-dark-tertiary">
-      <span className="text-fg-secondary">{icon}</span>
+    <Link href={href} onClick={onClick} className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 text-[17px] font-semibold hover:bg-dark-tertiary">
       {children}
-      {trailing}
+      {count > 0 ? <span className="rounded-[5px] bg-blue px-2 text-[15px] font-bold leading-6 text-white">{count}</span> : null}
     </Link>
   );
 }
 
 export default function TopNav() {
-  const router = useRouter();
   const pathname = usePathname();
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, userId } = useAuth();
   const { user } = useUser();
   const { signOut, openSignIn } = useClerk();
   const { unreadCount } = useInbox();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [search, setSearch] = useState("");
   const [admin, setAdmin] = useState<{ openReports: number; openSupport: number } | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -105,192 +87,108 @@ export default function TopNav() {
     }
   };
 
-  const submitSearch = (event: FormEvent) => {
-    event.preventDefault();
-    const query = search.trim();
-    router.push(query ? `/?q=${encodeURIComponent(query)}` : "/");
-  };
-
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <nav className="fixed top-0 z-50 w-full border-b border-dark-subtle bg-dark-primary/90 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 text-fg sm:px-6 lg:px-8">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="kvelpo home">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]">
-            <Logo className="h-3.5 w-auto" />
-          </span>
-          <span className="text-[17px] font-semibold tracking-tight">kvelpo</span>
+    <header className="topnav absolute inset-x-0 top-0 z-40">
+      <div className="wrap flex flex-wrap items-center gap-x-3.5 gap-y-0.5 py-3.5">
+        <Link href="/" aria-label="kvelpo home" className="flex min-h-[52px] items-center gap-[11px] text-[24px] font-bold tracking-[-0.03em] [font-stretch:114%]">
+          <Logo className="h-[26px] w-[21px]" />
+          kvelpo
         </Link>
 
-        <div className="ml-4 hidden items-center gap-1 md:flex">
-          <Link href="/" className={tabClass(pathname === "/")}>Explore</Link>
-          <Link href="/projects" onClick={(event) => requireSignIn(event, "/projects")} className={tabClass(pathname === "/projects")}>
-            My projects
-          </Link>
-          <Link href="/chats" onClick={(event) => requireSignIn(event, "/chats")} className={tabClass(pathname.startsWith("/chats"))}>
-            Messages
-          </Link>
-        </div>
+        <nav aria-label="Main" className="flex flex-auto gap-[26px] md:ml-[30px] max-md:order-3 max-md:w-full max-md:gap-[18px]">
+          {LINKS.map(({ href, label, members }) => {
+            const active = isActive(href, pathname, Boolean(isSignedIn));
+            return (
+              <Link
+                key={href}
+                href={href}
+                onClick={members ? (event) => requireSignIn(event, href) : undefined}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-11 items-center whitespace-nowrap text-[18px] font-semibold decoration-[3px] underline-offset-8 hover:underline ${active ? "underline" : ""}`}
+              >
+                {label}
+              </Link>
+            );
+          })}
+        </nav>
 
-        <div className="ml-auto flex items-center gap-2 sm:gap-3">
-          <form onSubmit={submitSearch} role="search" className="relative hidden w-56 lg:block xl:w-64">
-            <svg {...iconProps} className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dark-muted">
-              <circle cx="11" cy="11" r="7" />
-              <path d="M20 20l-3.5-3.5" />
-            </svg>
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search projects"
-              aria-label="Search projects"
-              className="w-full rounded-full bg-dark-tertiary py-2 pl-9 pr-3 text-sm text-fg outline-none placeholder:text-dark-muted focus:ring-1 focus:ring-accent-blue"
-            />
-          </form>
-
-          <Show when="signed-in">
-            <Link href="/?create=true" className="btn-primary hidden !px-4 !py-2 text-sm md:inline-flex">
-              New project
-            </Link>
-
+        <Show when="signed-in">
+          <div className="ml-auto flex items-center gap-1.5">
+            <Link href="/new" className="btn btn-nav whitespace-nowrap max-md:!px-3 max-md:!text-[16px]">New project</Link>
             <Link
               href="/inbox"
               aria-label={unreadCount > 0 ? `Inbox, ${unreadCount} unread` : "Inbox"}
-              className="relative hidden rounded-full p-2 text-fg transition hover:bg-dark-tertiary md:block"
+              className="relative flex h-[52px] w-[46px] items-center justify-center"
             >
-              <svg {...iconProps} className="h-5 w-5">
-                <path d="M3 13l2.5-7.5A2 2 0 017.4 4h9.2a2 2 0 011.9 1.5L21 13v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5z" />
-                <path d="M3 13h5l1 2h6l1-2h5" />
+              <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 15 L6 4 H20 L23 15 V22 H3 Z M3 15 H9 a4 4 0 0 0 8 0 H23" />
               </svg>
               {unreadCount > 0 ? (
-                <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-[1.1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-4 text-white">
-                  {unreadCount}
+                <span className="absolute right-0 top-1 h-5 min-w-5 rounded-[5px] bg-[var(--nav-badge)] px-1 text-center text-[14px] font-bold leading-5 text-[var(--on-nav-badge)]">
+                  {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
               ) : null}
             </Link>
 
-            {/* Phones: the avatar opens the Account page (the tab bar covers the rest) */}
-            <Link href="/account" aria-label="Account" className="md:hidden">
-              <Avatar imageUrl={user?.imageUrl} name={displayName} className="h-9 w-9" />
-            </Link>
-
-            <div className="relative hidden md:block" ref={menuRef}>
+            <div className="relative" ref={menuRef}>
               <button
                 type="button"
                 onClick={() => setMenuOpen((open) => !open)}
-                aria-haspopup="menu"
                 aria-expanded={menuOpen}
-                aria-label="Account menu"
-                className="flex items-center gap-1.5 rounded-full p-0.5 transition hover:bg-dark-tertiary"
+                aria-label="Your account"
+                className="flex h-[46px] w-[46px] items-center justify-center overflow-hidden rounded-lg text-[16px] font-bold"
+                style={{ background: "var(--nav-fg)" }}
               >
-                <Avatar imageUrl={user?.imageUrl} name={displayName} />
-                <svg {...iconProps} className="mr-1 h-3.5 w-3.5 text-fg-secondary">
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
+                {user?.hasImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={user.imageUrl} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  // Reads on the text-coloured square whether that square is white or navy.
+                  <span className="topnav-initials">{initialsOf(displayName)}</span>
+                )}
               </button>
 
               {menuOpen ? (
-                <div role="menu" className="absolute right-0 mt-2 w-72 rounded-2xl border border-dark-subtle bg-dark-primary p-2 shadow-[var(--shadow-card)]">
-                  <div className="flex items-center gap-3 px-3 py-3">
-                    <Avatar imageUrl={user?.imageUrl} name={displayName} className="h-10 w-10" />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-fg">{displayName}</p>
-                      <Link href="/profile" onClick={closeMenu} className="text-[13px] text-accent-blue hover:underline">
-                        View your profile
-                      </Link>
-                    </div>
-                  </div>
-
-                  <div className="my-1 h-px bg-dark-subtle" />
-                  <MenuLink
-                    href="/profile/subscription"
-                    onClick={closeMenu}
-                    icon={<svg {...iconProps}><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M3 10h18" /></svg>}
-                  >
-                    Membership
-                  </MenuLink>
-                  <MenuLink
-                    href="/settings"
-                    onClick={closeMenu}
-                    icon={<svg {...iconProps}><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>}
-                  >
-                    Settings
-                  </MenuLink>
-                  <div className="flex items-center gap-3 px-3 py-2 text-sm text-fg">
-                    <span className="text-fg-secondary">
-                      <svg {...iconProps}><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" /></svg>
-                    </span>
-                    <span className="flex-1">Appearance</span>
-                    <ThemeToggle hideSystem />
-                  </div>
-
-                  <div className="my-1 h-px bg-dark-subtle" />
-                  <MenuLink
-                    href="/support"
-                    onClick={closeMenu}
-                    icon={<svg {...iconProps}><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1-1.5 2M12 17h.01" /></svg>}
-                  >
-                    Help &amp; support
-                  </MenuLink>
-
+                <div className="absolute right-0 top-full mt-2 max-h-[75vh] w-72 overflow-y-auto rounded-xl border border-dark-subtle bg-dark-primary p-2 text-fg">
+                  <p className="truncate px-3 pb-1 pt-2 text-[17px] font-bold">{displayName}</p>
+                  <MenuLink href={userId ? `/profile/${userId}` : "/settings"} onClick={closeMenu}>Your profile</MenuLink>
+                  <MenuLink href="/settings" onClick={closeMenu}>Settings</MenuLink>
+                  <MenuLink href="/profile/subscription" onClick={closeMenu}>Membership</MenuLink>
+                  <MenuLink href="/support" onClick={closeMenu}>Help &amp; support</MenuLink>
+                  <div className="px-3 py-2"><ThemeToggle /></div>
                   {admin ? (
-                    <>
-                      <div className="my-1 h-px bg-dark-subtle" />
-                      <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-dark-muted">Admin</p>
-                      <MenuLink href="/admin/analytics" onClick={closeMenu} icon={<svg {...iconProps}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>}>
-                        Analytics
-                      </MenuLink>
-                      <MenuLink href="/admin" onClick={closeMenu} icon={<svg {...iconProps}><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6l8-3z" /></svg>}>
-                        Admin panel
-                      </MenuLink>
-                      <MenuLink
-                        href="/admin/reports"
-                        onClick={closeMenu}
-                        icon={<svg {...iconProps}><path d="M5 21V4m0 0h11l-1.5 4L16 12H5" /></svg>}
-                        trailing={admin.openReports > 0 ? <span className="ml-auto rounded-full bg-red-500 px-2 text-xs font-semibold text-white">{admin.openReports}</span> : null}
-                      >
-                        Reports
-                      </MenuLink>
-                      <MenuLink
-                        href="/admin/support"
-                        onClick={closeMenu}
-                        icon={<svg {...iconProps}><path d="M3 13l2.5-7.5A2 2 0 017.4 4h9.2a2 2 0 011.9 1.5L21 13v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5z" /><path d="M3 13h5l1 2h6l1-2h5" /></svg>}
-                        trailing={admin.openSupport > 0 ? <span className="ml-auto rounded-full bg-accent-blue px-2 text-xs font-semibold text-accent-fg">{admin.openSupport}</span> : null}
-                      >
-                        Support inbox
-                      </MenuLink>
-                    </>
+                    <div className="mt-1 border-t border-dark-subtle pt-1">
+                      <p className="px-3 pb-1 pt-2 text-[16px] text-fg-secondary">Admin</p>
+                      <MenuLink href="/admin/analytics" onClick={closeMenu}>Analytics</MenuLink>
+                      <MenuLink href="/admin" onClick={closeMenu}>Admin panel</MenuLink>
+                      <MenuLink href="/admin/reports" onClick={closeMenu} count={admin.openReports}>Reports</MenuLink>
+                      <MenuLink href="/admin/support" onClick={closeMenu} count={admin.openSupport}>Support inbox</MenuLink>
+                    </div>
                   ) : null}
-
-                  <div className="my-1 h-px bg-dark-subtle" />
                   <button
                     type="button"
                     onClick={() => {
                       closeMenu();
                       void signOut({ redirectUrl: "/" });
                     }}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-fg transition-colors hover:bg-dark-tertiary"
+                    className="mt-1 flex min-h-11 w-full items-center rounded-lg px-3 text-left text-[17px] font-semibold hover:bg-dark-tertiary"
                   >
-                    <span className="text-fg-secondary">
-                      <svg {...iconProps}><path d="M9 4H5a1 1 0 00-1 1v14a1 1 0 001 1h4M16 8l4 4-4 4M20 12H9" /></svg>
-                    </span>
                     Log out
                   </button>
                 </div>
               ) : null}
             </div>
-          </Show>
+          </div>
+        </Show>
 
-          <Show when="signed-out">
-            <SignInButton mode="modal">
-              <button type="button" className="btn-primary !px-4 !py-2 text-sm">
-                Sign in
-              </button>
-            </SignInButton>
-          </Show>
-        </div>
+        <Show when="signed-out">
+          <SignInButton mode="modal">
+            <button type="button" className="topnav-right btn btn-nav ml-auto">Sign in</button>
+          </SignInButton>
+        </Show>
       </div>
-    </nav>
+    </header>
   );
 }

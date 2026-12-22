@@ -9,8 +9,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy", languages: { lv: "/lv/privacy", en: "/privacy" } },
 };
 
-const h2 = "text-xl font-semibold text-fg mb-4";
-const h3 = "font-semibold text-fg mb-2";
+const h2 = "h4 mb-3";
+const h3 = "mb-2 font-[650] text-fg";
 const th = "px-3 py-2 text-left font-semibold text-fg";
 const td = "px-3 py-2 align-top";
 
@@ -131,7 +131,7 @@ export default function PrivacyPage() {
                 <strong>Project view insights.</strong> We rely on legitimate interests: project owners reasonably want to know who is interested in their project so they can get in touch, and we only record what is needed (the project, the day, and who or, if you browse privately, just your first skill). You have the right to object (Section 8). If you switch on <strong>Browse privately</strong> in Settings, owners never see your name or profile link. It is off by default, except for accounts of people who told us they are under 18, where it is on. It applies to views recorded after you turn it on.
               </p>
               <p>
-                <strong>Consent.</strong> We do not currently rely on consent for any processing. If we ever add optional cookies or similar, we will ask first, and you can withdraw consent at any time on the <Link href="/consent" className="text-accent-blue hover:underline">Privacy choices page</Link> as easily as you gave it. Withdrawing does not affect the lawfulness of processing before you withdrew.
+                <strong>Consent.</strong> We do not currently rely on consent for any processing. If we ever add optional cookies or similar, we will ask first, and you can withdraw consent at any time on the <Link href="/consent" className="link-inline">Privacy choices page</Link> as easily as you gave it. Withdrawing does not affect the lawfulness of processing before you withdrew.
               </p>
             </div>
           </section>
@@ -142,7 +142,7 @@ export default function PrivacyPage() {
               <p>We share your data only with the service providers that help us run kvelpo (our processors), and we do not sell it:</p>
               <ul className="list-disc pl-5 space-y-2">
                 <li><strong>Clerk, Inc.</strong> (USA): sign-in and account management. Clerk stores your account and sign-in data (email address, name, profile picture, sign-in method). Your bio, skills, links and work experience are stored in our own database, not in Clerk. When you delete your account we also delete you in Clerk.</li>
-                <li><strong>Stripe</strong> (Stripe Payments Europe, Ltd. in Ireland and Stripe, Inc. in the USA): payments for Pro subscriptions and Boosts, refunds and receipts. Stripe also uses some data for its own purposes, such as fraud prevention and meeting legal duties, and in that respect acts as an independent controller. See <a href="https://stripe.com/privacy" className="text-accent-blue hover:underline" target="_blank" rel="noreferrer">Stripe&apos;s privacy policy</a>.</li>
+                <li><strong>Stripe</strong> (Stripe Payments Europe, Ltd. in Ireland and Stripe, Inc. in the USA): payments for Pro subscriptions and Boosts, refunds and receipts. Stripe also uses some data for its own purposes, such as fraud prevention and meeting legal duties, and in that respect acts as an independent controller. See <a href="https://stripe.com/privacy" className="link-inline" target="_blank" rel="noreferrer">Stripe&apos;s privacy policy</a>.</li>
                 <li><strong>Vercel, Inc.</strong> (USA): hosting. Our application runs in Frankfurt, Germany (EU); static files are delivered through Vercel&apos;s global network.</li>
                 <li><strong>Neon, Inc.</strong> (USA): database hosting. Our database runs on Amazon Web Services in the US East (N. Virginia) region.</li>
                 <li><strong>Zoho</strong>: our email. Zoho hosts our email addresses (for example {COMPANY.privacyEmail}), so it handles emails you send us and the emails we send you, such as purchase confirmations and moderation notices.</li>
@@ -164,7 +164,7 @@ export default function PrivacyPage() {
           <section>
             <h2 className={h2}>5. How Explore Is Ordered</h2>
             <p className="text-sm">
-              Projects are ordered in Explore using paid Boosts first, then the first 30 days of projects posted by Pro members, then the order you choose (newest first by default). Your account type is therefore used to order what you see and what others see of you. We do not make decisions about people that have legal or similarly significant effects by automated means. See the <Link href="/terms#explore-ordering" className="text-accent-blue hover:underline">Terms</Link> for details.
+              Projects are ordered in Explore using paid Boosts first, then the first 30 days of projects posted by Pro members, then the order you choose (newest first by default). Your account type is therefore used to order what you see and what others see of you. We do not make decisions about people that have legal or similarly significant effects by automated means. See the <Link href="/terms#explore-ordering" className="link-inline">Terms</Link> for details.
             </p>
           </section>
 
@@ -221,7 +221,7 @@ export default function PrivacyPage() {
                 <li><strong>Right to Withdraw Consent:</strong> Where we rely on your consent, you can withdraw it at any time</li>
               </ul>
               <p className="mt-4">You can exercise these rights through your profile settings or by contacting {COMPANY.privacyEmail}. We answer within one month. You can switch on <strong>Browse privately</strong> in Settings at any time to stop owners from seeing your name when you view their projects.</p>
-              <p><strong>Right to complain.</strong> If you think we are handling your data unlawfully, you can complain to the supervisory authority in Latvia: <a href={AUTHORITIES.dataProtection.url} className="text-accent-blue hover:underline" target="_blank" rel="noreferrer">{AUTHORITIES.dataProtection.name}</a>, {AUTHORITIES.dataProtection.url.replace("https://", "")}. You can also complain to the authority in the EU country where you live or work.</p>
+              <p><strong>Right to complain.</strong> If you think we are handling your data unlawfully, you can complain to the supervisory authority in Latvia: <a href={AUTHORITIES.dataProtection.url} className="link-inline" target="_blank" rel="noreferrer">{AUTHORITIES.dataProtection.name}</a>, {AUTHORITIES.dataProtection.url.replace("https://", "")}. You can also complain to the authority in the EU country where you live or work.</p>
             </div>
           </section>
 
@@ -233,7 +233,7 @@ export default function PrivacyPage() {
                 <li>Authentication and session management</li>
                 <li>Remembering your preferences, such as theme and language</li>
               </ul>
-              <p>We do not use analytics, advertising, or tracking cookies. We count page views anonymously on our own servers, without cookies or browser storage (see Section 2.3). See our <Link href="/cookies" className="text-accent-blue hover:underline">Cookie Policy</Link> for the full list.</p>
+              <p>We do not use analytics, advertising, or tracking cookies. We count page views anonymously on our own servers, without cookies or browser storage (see Section 2.3). See our <Link href="/cookies" className="link-inline">Cookie Policy</Link> for the full list.</p>
             </div>
           </section>
 

@@ -2,99 +2,77 @@
 
 import { SignInButton } from "@clerk/nextjs";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { formatPrice, PRICING } from "~/lib/pricing";
-import { fill } from "~/lib/i18n";
-import Reveal from "../Reveal";
-import DriftHero, { HERO_PRIMARY, HERO_SECONDARY } from "../DriftHero";
+import { useState, type FormEvent } from "react";
+import LaneHero, { type HeroLane } from "../LaneHero";
 import { useT } from "../LangProvider";
+import Stripes from "../Stripes";
+import { needsText, type StripeBackground } from "~/lib/cover";
+import { formatPrice, PRICING } from "~/lib/pricing";
+import { SKILL_GROUPS } from "~/lib/skills";
+import type { LaneColor, RouteName } from "~/lib/stripes";
 
-/** Opens the sign-in modal, then drops the visitor straight into "create a project". */
-function PostIdeaButton({ className = "btn-primary", children = "Post your idea" }: { className?: string; children?: ReactNode }) {
+/** Opens the sign-in window, then goes straight to a new project. */
+function PostButton({ className, children }: { className: string; children: string }) {
   return (
-    <SignInButton mode="modal" forceRedirectUrl="/?create=true">
-      <button type="button" className={className}>
-        {children}
-      </button>
+    <SignInButton mode="modal" forceRedirectUrl="/new">
+      <button type="button" className={className}>{children}</button>
     </SignInButton>
   );
 }
 
-const Check = () => (
-  <svg className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.4} viewBox="0 0 24 24">
-    <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
+/* ---------------------------------------------------------------- hero */
 
-/* ------------------------------------------------------------- audience */
+const HERO: [string, LaneColor][] = [["You", "W"], ["UI Design", "C"], ["Marketing", "Y"], ["Sound", "S"], ["Photography", "W"]];
 
-function Audience() {
+function Hero() {
+  const [on, setOn] = useState([true, true, true, false, false]);
+  const lanes = HERO.map(([name, color], index): HeroLane => ({
+    color,
+    open: !on[index],
+    text: on[index] ? name : `+ ${name}`,
+    ...(index > 0 ? { pressed: on[index], onClick: () => setOn((current) => current.map((value, i) => (i === index ? !value : value))) } : {}),
+  }));
+
   return (
-    <section className="mx-auto max-w-6xl px-4 pb-20">
-      <div className="grid gap-4 md:grid-cols-2">
-        <Reveal className="flex min-h-[340px] flex-col rounded-3xl border border-dark-subtle bg-dark-card p-8">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-dark-muted">For creators</p>
-          <h2 className="mt-3 text-3xl font-bold leading-tight tracking-tight text-fg">Have an idea? Post it and pick your team.</h2>
-          <ul className="mt-5 space-y-2 text-sm text-fg-secondary">
-            {["List the roles you need and how many people", "Review applicants and choose who joins", "Get a team chat the moment someone joins"].map((line) => (
-              <li key={line} className="flex gap-2.5">
-                <span className="text-success">
-                  <Check />
-                </span>
-                {line}
-              </li>
-            ))}
-          </ul>
-          <div className="mt-auto pt-8">
-            <PostIdeaButton>Post a project</PostIdeaButton>
-          </div>
-        </Reveal>
-
-        <Reveal className="flex min-h-[340px] flex-col rounded-3xl bg-accent-blue p-8 text-accent-fg">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70">For builders</p>
-          <h2 className="mt-3 text-3xl font-bold leading-tight tracking-tight">Have a skill? Join something worth building.</h2>
-          <ul className="mt-5 space-y-2 text-sm text-white/85">
-            {["Browse projects by the skills they need", "Apply with a short message", "Hear back from the person running it"].map((line) => (
-              <li key={line} className="flex gap-2.5">
-                <Check />
-                {line}
-              </li>
-            ))}
-          </ul>
-          <div className="mt-auto pt-8">
-            <Link href="/projects" className="inline-flex items-center justify-center rounded-full bg-white px-6 py-3 text-[15px] font-semibold text-black transition hover:-translate-y-0.5">
-              Find a project
-            </Link>
-          </div>
-        </Reveal>
+    <section data-nav="white" className="on-blue relative overflow-hidden">
+      <div className="wrap relative z-10 min-h-[480px] !pt-[38px] md:min-h-[480px]">
+        <h1 className="h-hero max-w-[780px]">Find people to&nbsp;build with.</h1>
+        <p className="mt-[22px] max-w-[580px] text-[21px] leading-[1.45]">Share your project idea and choose who joins your team, or apply to help with someone else&apos;s. It&apos;s free to start.</p>
+        <div className="mt-7 flex flex-wrap items-center gap-x-3.5 gap-y-3">
+          <PostButton className="btn btn-white">Post a project</PostButton>
+          <Link href="/explore" className="btn btn-glass">Browse projects</Link>
+        </div>
       </div>
+      <div className="h-[340px] max-md:hidden" />
+      <LaneHero route="hero" lanes={lanes} background="Blue" label="You and your team as stripes" />
     </section>
   );
 }
 
-/* ---------------------------------------------------------- how it works */
+/* --------------------------------------------------------------- steps */
 
-function HowItWorks() {
-  const steps = [
-    { n: "1", title: "Post your idea", body: "Describe what you're building and list the roles you need. It takes about two minutes." },
-    { n: "2", title: "Pick your team", body: "People apply with a short message. You look at their profiles and choose who joins." },
-    { n: "3", title: "Build together", body: "Your team gets a shared chat right away, so the work can start the same day." },
-  ];
+const STEPS = [
+  ["Post your idea", "Give it a name and describe it in a few sentences.", "B"],
+  ["Say who you need", "Add roles, with how many people and what for.", "B,-C,-Y,-S"],
+  ["Choose who joins", "Read short messages. Accept, decline or invite.", "B,C,-Y,-S"],
+  ["Build together", "A team chat is ready as soon as someone joins.", "B,C,Y,S"],
+] as const;
 
+function Steps() {
+  const [step, setStep] = useState(1);
   return (
-    <section id="how-it-works" className="bg-dark-secondary py-20">
-      <div className="mx-auto max-w-6xl px-4">
-        <Reveal className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <h2 className="text-4xl font-bold tracking-tight text-fg sm:text-5xl">How it works</h2>
-          <p className="max-w-[16rem] text-sm text-fg-secondary">From idea to team in three steps. No experience needed.</p>
-        </Reveal>
-        <div className="mt-10 grid gap-8 sm:grid-cols-3">
-          {steps.map((step) => (
-            <Reveal key={step.n} className="border-t border-dark pt-5">
-              <p className="text-7xl font-bold leading-none text-dark-muted/50">{step.n}</p>
-              <h3 className="mt-6 text-lg font-semibold text-fg">{step.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-fg-secondary">{step.body}</p>
-            </Reveal>
+    <section className="pb-[104px] pt-28">
+      <div className="wrap"><h2 className="h2 max-w-[760px]">It starts with one line. Yours.</h2></div>
+      <div className="mt-[26px]">
+        <Stripes route="wide" lanes={STEPS[step]![2]} background="White" height="clamp(230px, 29vw, 460px)" label="The team growing step by step" />
+      </div>
+      <div className="wrap">
+        <div role="group" aria-label="Steps" className="grid gap-x-7 md:grid-cols-4">
+          {STEPS.map(([title, body], index) => (
+            <button key={title} type="button" aria-pressed={step === index} onClick={() => setStep(index)} className={`border-t-4 pb-3.5 pt-5 text-left ${step === index ? "border-[var(--lane-blue)]" : "border-dark-subtle"}`}>
+              <span className="block text-[24px] font-bold leading-[1.15] tracking-[-0.02em] [font-stretch:112%]">{title}</span>
+              <span className="mt-2 block text-fg-secondary">{body}</span>
+            </button>
           ))}
         </div>
       </div>
@@ -102,168 +80,255 @@ function HowItWorks() {
   );
 }
 
-/* ----------------------------------------------------------------- bento */
+/* ------------------------------------------------------------ examples */
 
-const BAR_HEIGHTS = [28, 40, 34, 52, 46, 70, 100];
+const EXAMPLES: { name: string; text: string; route: RouteName; background: StripeBackground; lanes: string; roles: string[] }[] = [
+  { name: "Lantern", text: "A puzzle game for two. One sees light, the other sees shadow.", route: "wide", background: "Navy", lanes: "Y,W,-S,-C", roles: ["3D Modeling", "Audio Engineering"] },
+  { name: "Night Market", text: "A ten-minute film about the people who run one.", route: "arch", background: "Coral", lanes: "N,W,-Y,-S,-N,-W,-Y,-S", roles: ["Video Editing", "Music", "Animation", "Marketing", "Community", "Pitch Decks"] },
+  { name: "Borrowly", text: "Lend ladders, tools and tents to people on your own street.", route: "s", background: "Sky", lanes: "B,W,-N,-N,-N", roles: ["Mobile Apps", "Backend", "Marketing"] },
+  { name: "Weekend recipe app", text: "Recipes you can follow with flour on your hands.", route: "diag", background: "Yellow", lanes: "N,C,-N,-N", roles: ["Photography", "Copywriting"] },
+  { name: "Quiet Places", text: "A map of free, quiet places in the city.", route: "down", background: "Blue", lanes: "W,-Y,-W", roles: ["Community", "Data"] },
+];
 
-function Bento() {
+function Examples() {
   return (
-    <section className="mx-auto max-w-6xl px-4 py-20">
-      <Reveal>
-        <h2 className="text-4xl font-bold tracking-tight text-fg sm:text-5xl">Everything a new team needs</h2>
-      </Reveal>
-
-      <div className="mt-10 grid gap-4 md:grid-cols-3">
-        <Reveal className="flex flex-col rounded-3xl bg-dark-secondary p-7 md:col-span-2">
-          <h3 className="text-lg font-semibold text-fg">Team chat, built in</h3>
-          <p className="mt-1.5 max-w-md text-sm text-fg-secondary">
-            Every project gets its own chat the moment someone joins. No Discord server, no group chat full of strangers.
-          </p>
-          <div className="mt-6 space-y-3">
-            <div>
-              <p className="mb-1 text-[11px] text-dark-muted">Sara K.</p>
-              <span className="inline-block rounded-2xl rounded-bl-md bg-dark-primary px-3.5 py-2 text-sm text-fg">
-                Just pushed the new onboarding screens
-              </span>
+    <section className="wrap pb-[120px]">
+      <div className="mb-9 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+        <h2 className="h2 max-w-[820px]">Empty stripes are open spots.</h2>
+        <Link href="/explore" className="link">Browse all projects</Link>
+      </div>
+      <div className="grid gap-x-6 gap-y-12 md:grid-cols-3">
+        {EXAMPLES.map((example, index) => (
+          <article key={example.name} className={`min-w-0 ${index === 0 ? "md:col-span-2" : ""}`}>
+            <div className="cover">
+              <Stripes route={example.route} lanes={example.lanes} background={example.background} height="340px" label={`Stripes for ${example.name}`} />
             </div>
-            <div className="text-right">
-              <p className="mb-1 text-[11px] text-dark-muted">You</p>
-              <span className="inline-block rounded-2xl rounded-br-md bg-accent-blue px-3.5 py-2 text-sm text-accent-fg">
-                Looks great, testing now
+            <h3 className="h3 mt-[18px]">{example.name}</h3>
+            <p className="mt-1.5 max-w-[520px] text-fg-secondary">{example.text}</p>
+            <p className="mt-2 font-[650]">{needsText(example.roles.map((title) => ({ title })))}</p>
+          </article>
+        ))}
+      </div>
+      <p className="small mt-10">These projects are examples.</p>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------ applying */
+
+const APPLICANTS = [
+  { name: "Lena Voss", role: "Photography", color: "var(--coral)", message: "I shoot food every weekend. Give me the first twenty recipes and a window with good light." },
+  { name: "Tom Reed", role: "Copywriting", color: "var(--yellow)", message: "I test every recipe on my brother. If he can follow it, anyone can." },
+  { name: "James Hill", role: "Community", color: "var(--sky)", message: "I run a cooking club with forty people who are very honest about soup." },
+];
+
+function Applying() {
+  const [accepted, setAccepted] = useState<string[]>([]);
+  return (
+    <section className="band py-28">
+      <div className="wrap">
+        <h2 className="h2 max-w-[900px]">You choose who runs with you.</h2>
+        <p className="lead mb-11 mt-[18px] max-w-[560px]">People apply with a short message. Accept who fits, decline the rest, or invite someone yourself. Try it with these made-up people.</p>
+      </div>
+      {APPLICANTS.map((person) => {
+        const on = accepted.includes(person.name);
+        return (
+          <div key={person.name} className="mb-2 flex min-h-[104px] flex-wrap items-center">
+            <div className="bar flex min-h-[104px] shrink-0 grow-0 items-center justify-between gap-5 py-4 pl-[var(--side)] pr-6 text-navy max-md:!basis-full" style={{ flexBasis: on ? "100%" : "36%", background: person.color }}>
+              <span>
+                <strong className="block text-[clamp(24px,2.4vw,34px)] leading-[1.1] tracking-[-0.03em] [font-stretch:112%]">{person.name}</strong>
+                {person.role}
               </span>
+              {on ? <button type="button" className="btn btn-navy md:mr-[clamp(0px,2.6vw,36px)]" onClick={() => setAccepted((list) => list.filter((name) => name !== person.name))}>On the team. Undo</button> : null}
             </div>
+            {!on ? (
+              <div className="flex min-w-0 flex-[1_1_320px] flex-wrap items-center justify-between gap-x-7 gap-y-3.5 py-4 pl-[clamp(18px,2.6vw,40px)] pr-[var(--side)]">
+                <p className="flex-[1_1_300px] text-[20px] leading-[1.4]">{person.message}</p>
+                <button type="button" className="btn btn-white" onClick={() => setAccepted((list) => [...list, person.name])}>Accept</button>
+              </div>
+            ) : null}
           </div>
-        </Reveal>
+        );
+      })}
+    </section>
+  );
+}
 
-        <Reveal className="rounded-3xl bg-dark-secondary p-7">
-          <h3 className="text-lg font-semibold text-fg">Roles, not job posts</h3>
-          <p className="mt-1.5 text-sm text-fg-secondary">Say exactly who you need and how many.</p>
-          <div className="mt-6 flex flex-wrap gap-2">
-            {[
-              { label: "Designer · 2 open", solid: true },
-              { label: "Developer · 1 open", solid: false },
-              { label: "Marketer · 1 open", solid: false },
-              { label: "Writer · 1 open", solid: false },
-            ].map((chip) => (
-              <span
-                key={chip.label}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium ${
-                  chip.solid ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]" : "border border-dark-subtle bg-dark-primary text-fg"
-                }`}
-              >
-                {chip.label}
-              </span>
-            ))}
-          </div>
-        </Reveal>
+/* ---------------------------------------------------------------- chat */
 
-        <Reveal className="rounded-3xl bg-dark-secondary p-7">
-          <h3 className="text-lg font-semibold text-fg">See who&apos;s interested</h3>
-          <p className="mt-1.5 text-sm text-fg-secondary">Insights show how many people viewed your project.</p>
-          <div className="mt-6 flex h-24 items-end gap-2" aria-hidden="true">
-            {BAR_HEIGHTS.map((height, index) => (
-              <span
-                key={index}
-                className={`animate-rise flex-1 rounded-md ${index === BAR_HEIGHTS.length - 1 ? "bg-accent-blue" : "bg-accent-blue/25"}`}
-                style={{ height: `${height}%`, animationDelay: `${index * 80}ms` }}
-              />
-            ))}
-          </div>
-        </Reveal>
+function Bubble({ name, text, background, className, white = false }: { name: string; text: string; background: string; className: string; white?: boolean }) {
+  return (
+    <div className={`px-[26px] py-[18px] ${white ? "text-white" : "text-navy"} ${className}`} style={{ background }}>
+      <strong className="text-[16px]">{name}</strong>
+      <p className="mt-0.5 text-[clamp(20px,1.9vw,26px)] font-medium leading-[1.3] tracking-[-0.01em] [overflow-wrap:anywhere]">{text}</p>
+    </div>
+  );
+}
 
-        <Reveal className="rounded-3xl bg-dark-secondary p-7 md:col-span-2">
-          <h3 className="text-lg font-semibold text-fg">Boost when it matters</h3>
-          <p className="mt-1.5 max-w-md text-sm text-fg-secondary">
-            Put your project at the top of Explore for {PRICING.boostDays} days with a Sponsored label. {formatPrice(PRICING.boost)}, one time.
-          </p>
-          <div className="mt-6 flex items-center justify-between gap-3 rounded-2xl border border-dark-subtle bg-dark-primary px-4 py-3.5">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-fg">Weekend recipe app</p>
-              <p className="text-xs text-dark-muted">2 roles open · Posted today</p>
-            </div>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent-blue/12 px-3 py-1 text-xs font-semibold text-accent-blue">
-              Sponsored
-              <svg className="h-3 w-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
-              </svg>
-            </span>
-          </div>
-        </Reveal>
+function Chat() {
+  const [draft, setDraft] = useState("");
+  const [said, setSaid] = useState<string[]>([]);
+  const send = (event: FormEvent) => {
+    event.preventDefault();
+    if (!draft.trim()) return;
+    setSaid((list) => [...list.slice(-3), draft.trim()]);
+    setDraft("");
+  };
+  return (
+    <section className="py-[120px]">
+      <div className="wrap flex flex-wrap items-center gap-[clamp(32px,5vw,80px)]">
+        <div className="min-w-0 flex-[1_1_360px]">
+          <h2 className="h2">Talk in the same place.</h2>
+          <p className="lead mt-[18px] max-w-[440px]">Every project gets its own team chat the moment someone joins. No separate Discord, no group chat full of strangers.</p>
+        </div>
+        <div className="grid min-w-0 flex-[1.4_1_480px] gap-2 max-md:basis-full">
+          <Bubble name="Sara" text="Just pushed the new onboarding screens." background="var(--coral)" className="mr-[12%]" />
+          <Bubble name="Tom" text="The search works too, give it a try." background="var(--yellow)" className="mr-[24%]" />
+          <Bubble name="You" text="Looks great, testing now." background="var(--blue)" className="ml-[24%]" white />
+          {said.map((text, index) => <Bubble key={index} name="You" text={text} background="var(--blue)" className="ml-[24%]" white />)}
+          <form onSubmit={send} className="mt-2.5 flex gap-2">
+            <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={200} aria-label="Try writing a message" placeholder="Message the team" className="field min-w-0 flex-1" />
+            <button type="submit" className="btn btn-blue !min-h-[54px]">Send</button>
+          </form>
+          <p className="small">Just a try-out. Nothing you write here is sent.</p>
+        </div>
       </div>
     </section>
   );
 }
 
-/* -------------------------------------------------------------- pricing */
+/* -------------------------------------------------------------- skills */
 
-function PricingStrip() {
-  const t = useT();
+const SKILL_COUNT = SKILL_GROUPS.reduce((sum, group) => sum + group.skills.length, 0);
+// Twenty out of the full list (src/data/skills.json).
+const SKILLS = ["UI Design", "Growth Marketing", "Audio Engineering", "Teaching", "Photography", "Robotics", "Copywriting", "Illustration", "Community Management", "Translation", "Music", "Visual Identity", "UX Research", "Video Editing", "Event Planning", "Storytelling", "Public Speaking", "Statistics", "Hardware Design", "Motion Design"];
+const SKILL_COLORS = ["var(--coral)", "var(--yellow)", "var(--sky)", "var(--blue)", "var(--block-navy)"];
+const SKILL_GROUP_OF = new Map(SKILL_GROUPS.flatMap((group) => group.skills.map((skill) => [skill.name, group.category] as const)));
+
+function Skills() {
+  const [open, setOpen] = useState(2);
   return (
-    <section className="mx-auto max-w-6xl px-4 pb-20">
-      <Reveal className="flex flex-col gap-5 rounded-3xl border border-dark-subtle p-7 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-fg">{t("lpFree")}</h2>
-          <p className="mt-1 text-sm text-fg-secondary">
-            {fill(t("lpPro"), { price: formatPrice(PRICING.proMonthly) })} {fill(t("lpBoost"), { price: formatPrice(PRICING.boost) })}{" "}
-            <span className="text-xs text-dark-muted">{t("lpPriceNote")}</span>
-          </p>
-        </div>
-        <div className="flex gap-3">
-          <Link href="/profile/subscription" className="btn-secondary !px-5 !py-2.5 text-sm">
-            {t("lpSeePricing")}
-          </Link>
-          <SignInButton mode="modal">
-            <button type="button" className="btn-primary !px-5 !py-2.5 text-sm">
-              {t("lpStart")}
+    <section>
+      <div className="wrap pb-9"><h2 className="h2 max-w-[900px]">{SKILL_COUNT} skills. Every one is a way in.</h2></div>
+      <div role="group" aria-label="Some of the skills" className="flex max-md:flex-col md:h-[440px]">
+        {SKILLS.map((name, index) => {
+          const on = open === index;
+          return (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setOpen(index)}
+              className="skill-strip min-w-0 overflow-hidden text-left max-md:min-h-11 max-md:!flex-none"
+              style={{ flex: `${on ? 6 : 1} 1 0`, background: SKILL_COLORS[index % 5], color: index % 5 > 2 ? "#FFFFFF" : "#0A1230" }}
+            >
+              {on ? (
+                <span className="flex h-full min-w-[260px] flex-col justify-end px-7 py-6 max-md:px-[18px]">
+                  <strong className="text-[clamp(30px,3.2vw,46px)] leading-none tracking-[-0.035em] [font-stretch:114%]">{name}</strong>
+                  <span className="mt-2.5">{SKILL_GROUP_OF.get(name)}</span>
+                </span>
+              ) : (
+                <span className="flex h-full items-center whitespace-nowrap px-[18px] py-2 text-[19px] font-[650] [font-stretch:106%] md:mx-auto md:rotate-180 md:py-6 md:[writing-mode:vertical-rl]">{name}</span>
+              )}
             </button>
-          </SignInButton>
-        </div>
-      </Reveal>
+          );
+        })}
+      </div>
     </section>
   );
 }
 
-/* ------------------------------------------------------------- final CTA */
+/* ------------------------------------------------------------- pricing */
 
-function FinalCta() {
+const BAR_COLORS = ["var(--blue)", "var(--coral)", "var(--yellow)", "var(--sky)", "var(--block-navy)"];
+
+function Plan({ name, price, per, bars, children }: { name: string; price: string; per?: string; bars: number; children: string }) {
   return (
-    <section className="bg-accent-blue px-4 py-24 text-center text-accent-fg">
-      <Reveal>
-        <h2 className="text-5xl font-bold tracking-tight sm:text-7xl">No idea is impossible.</h2>
-        <p className="mt-4 text-base text-white/80">Post yours today. It&apos;s free.</p>
-        <div className="mt-8">
-          <SignInButton mode="modal" forceRedirectUrl="/?create=true">
-            <button
-              type="button"
-              className="inline-flex items-center justify-center rounded-full bg-white px-7 py-3 text-[15px] font-semibold text-black transition hover:-translate-y-0.5"
-            >
-              Post your idea
-            </button>
-          </SignInButton>
+    <div className="min-w-0 flex-[1_1_380px] max-md:basis-full">
+      <div aria-hidden="true" className="flex flex-col justify-end gap-1 md:h-[266px]">
+        {Array.from({ length: bars }, (_, index) => <span key={index} className="block h-[15px]" style={{ background: BAR_COLORS[index % 5] }} />)}
+      </div>
+      <h3 className="mt-6 text-[26px] font-bold tracking-[-0.02em] [font-stretch:112%]">{name}</h3>
+      <p className="mt-1 text-[clamp(64px,7vw,100px)] font-bold leading-none tracking-[-0.05em] [font-stretch:114%]">
+        {price}
+        {per ? <span className="text-[20px] font-medium tracking-normal [font-stretch:100%]"> {per}</span> : null}
+      </p>
+      <p className="lead mt-3.5 max-w-[460px]">{children}</p>
+    </div>
+  );
+}
+
+function Pricing() {
+  const t = useT();
+  return (
+    <section className="wrap py-[120px]">
+      <h2 className="h2 max-w-[820px]">Two projects are free. After that, no limit.</h2>
+      <div className="mt-5 flex flex-wrap items-start gap-x-6 gap-y-12">
+        <Plan name="Free" price={formatPrice(0)} bars={PRICING.freeProjects}>{`Up to ${PRICING.freeProjects} active projects, for as long as you like. Apply to up to 3 projects at a time.`}</Plan>
+        <Plan name="Pro" price={formatPrice(PRICING.proMonthly)} per="a month" bars={14}>{`As many projects as you want, and you see who viewed them. ${formatPrice(PRICING.proYearly)} if you pay for a year.`}</Plan>
+      </div>
+      <p className="lead mt-11 border-t border-dark-subtle pt-6">
+        One project needs a push? A Boost puts it at the top of Explore with a Sponsored label. {PRICING.boostDays} days cost {formatPrice(PRICING.boost)} and {PRICING.boostLongDays} days cost {formatPrice(PRICING.boostLong)}. {t("lpPriceNote")}{" "}
+        <Link href="/profile/subscription" className="link-inline">Compare Free and Pro</Link>
+      </p>
+    </section>
+  );
+}
+
+/* ----------------------------------------------------------------- faq */
+
+const FAQ = [
+  ["Does it cost anything to post a project?", `No. Posting and applying are free, for up to ${PRICING.freeProjects} active projects.`],
+  ["What happens after I apply?", "The project owner accepts or declines. You see the answer in your inbox, and once you're in, you join the team chat."],
+  ["Can I be part of more than one project?", "Yes. You can be active in up to 3 projects you applied to at a time, next to the ones you start yourself."],
+  ["Do I need another app to talk to my team?", "No. The team chat is built in, and you can message other members directly."],
+] as const;
+
+function Faq() {
+  return (
+    <section className="bg-dark-secondary py-28">
+      <div className="wrap flex flex-wrap items-start gap-[clamp(32px,5vw,80px)]">
+        <h2 className="h2 flex-[1_1_300px]">Good to know</h2>
+        <div className="min-w-0 flex-[2_1_560px] max-md:basis-full">
+          {FAQ.map(([question, answer]) => (
+            <details key={question} className="border-b border-dark-subtle">
+              <summary className="flex min-h-20 items-center justify-between gap-6 text-[23px] font-[650] leading-[1.25] tracking-[-0.015em] [font-stretch:106%]">
+                {question}
+                <svg className="plus shrink-0 text-accent-blue" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 2 V20 M2 11 H20" stroke="currentColor" strokeWidth="3" /></svg>
+              </summary>
+              <p className="lead max-w-[62ch] pb-[26px] pr-11">{answer}</p>
+            </details>
+          ))}
         </div>
-      </Reveal>
+      </div>
+    </section>
+  );
+}
+
+function Closing() {
+  return (
+    <section className="on-blue overflow-hidden">
+      <div className="wrap pt-28 text-center">
+        <h2 className="mx-auto max-w-[1000px] text-[clamp(44px,6.6vw,96px)] font-bold leading-[0.98] tracking-[-0.04em] [font-stretch:114%] [text-wrap:balance]">Ready to stop building alone?</h2>
+        <PostButton className="btn btn-white btn-lg mt-[34px]">Create a project</PostButton>
+      </div>
+      <Stripes route="gate" lanes="W,C,Y,S,N" background="Blue" height="clamp(240px, 36vw, 560px)" maxWidth={36} label="A whole team side by side" />
     </section>
   );
 }
 
 export default function Landing() {
   return (
-    <main className="overflow-x-hidden bg-dark-primary text-fg">
-      <DriftHero
-        actions={
-          <>
-            <PostIdeaButton className={HERO_PRIMARY}>Post a project</PostIdeaButton>
-            <Link href="/projects" className={HERO_SECONDARY}>
-              Browse projects
-            </Link>
-          </>
-        }
-      />
-      <Audience />
-      <HowItWorks />
-      <Bento />
-      <PricingStrip />
-      <FinalCta />
+    <main>
+      <Hero />
+      <Steps />
+      <Examples />
+      <Applying />
+      <Chat />
+      <Skills />
+      <Pricing />
+      <Faq />
+      <Closing />
     </main>
   );
 }

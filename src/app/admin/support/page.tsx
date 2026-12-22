@@ -50,11 +50,11 @@ export default async function AdminSupportPage() {
   ]);
 
   const renderMessage = (msg: SupportMessage) => (
-    <li key={msg.id} className="card-raised p-5">
+    <li key={msg.id} className="row !py-7">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-dark-tertiary px-2.5 py-0.5 text-xs font-semibold text-accent-blue">
+            <span className="badge">
               {isSupportTopic(msg.topic) ? SUPPORT_TOPICS[msg.topic] : msg.topic}
             </span>
             <span className="text-xs text-dark-muted">{formatDate(msg.createdAt)}</span>
@@ -66,20 +66,20 @@ export default async function AdminSupportPage() {
             </a>
             {msg.clerkUserId ? (
               <>
-                {" · "}
+                {", "}
                 <Link href={`/profile/${encodeURIComponent(msg.clerkUserId)}`} target="_blank" className="text-xs text-dark-muted hover:text-accent-blue">
-                  kvelpo profile ↗
+                  kvelpo profile
                 </Link>
               </>
             ) : (
-              <span className="text-xs text-dark-muted"> · not signed in</span>
+              <span className="text-xs text-dark-muted">, not signed in</span>
             )}
           </p>
           <p className="whitespace-pre-line break-words text-sm leading-relaxed text-fg-secondary">{msg.message}</p>
           {msg.resolvedAt ? <p className="text-xs text-dark-muted">Resolved {formatDate(msg.resolvedAt)}</p> : null}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
-          <a href={replyHref(msg, SUPPORT_EMAILS)} className="btn-secondary !px-4 !py-2 text-sm">
+          <a href={replyHref(msg, SUPPORT_EMAILS)} className="btn btn-soft">
             Reply by email
           </a>
           <StatusButton endpoint={`/api/admin/support/${msg.id}`} status={msg.status === "resolved" ? "resolved" : "open"} />
@@ -89,26 +89,26 @@ export default async function AdminSupportPage() {
   );
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <h1 className="text-3xl font-bold tracking-tight text-fg">Support inbox</h1>
-      <p className="mt-2 text-fg-secondary">
+    <main className="wrap wrap-narrow pb-28 pt-11">
+      <h1 className="h1">Support inbox</h1>
+      <p className="lead mt-3.5 max-w-[68ch]">
         Messages from the contact form. &quot;Reply by email&quot; opens a reply to the customer with both of you CC&apos;d; mark
         the message resolved once it&apos;s handled.
       </p>
 
-      <section className="mt-8">
-        <p className="label-eyebrow">Open ({openMessages.length})</p>
+      <section className="mt-14">
+        <h2 className="h2-sm">Open ({openMessages.length})</h2>
         {openMessages.length === 0 ? (
-          <div className="card-raised mt-4 p-8 text-center text-fg-secondary">Inbox zero. 🎉</div>
+          <p className="lead mt-3">Inbox zero.</p>
         ) : (
-          <ul className="mt-4 space-y-3">{openMessages.map(renderMessage)}</ul>
+          <ul className="mt-2">{openMessages.map(renderMessage)}</ul>
         )}
       </section>
 
       {resolvedMessages.length > 0 ? (
-        <section className="mt-10">
-          <p className="label-eyebrow">Recently resolved</p>
-          <ul className="mt-4 space-y-3 opacity-70">{resolvedMessages.map(renderMessage)}</ul>
+        <section className="mt-[72px]">
+          <h2 className="h2-sm">Recently resolved</h2>
+          <ul className="mt-2">{resolvedMessages.map(renderMessage)}</ul>
         </section>
       ) : null}
     </main>

@@ -5,12 +5,11 @@ import { useAuth } from '@clerk/nextjs';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import SignInRequired from '~/app/_components/SignInRequired';
-import { CHAT_DESCRIPTION_MAX, CHAT_NAME_MAX, canManage, initialsOf, isNotifyFor, type ChatDetails, type TeamMember } from '~/lib/chat-settings';
-import { ChatList, useChatItems } from '../../ChatList';
+import { CHAT_DESCRIPTION_MAX, CHAT_NAME_MAX, canManage, type ChatDetails, type NotifyFor, type TeamMember } from '~/lib/chat-settings';
 import MembersSection, { type MemberActions } from './Members';
 import MemberPanel from './MemberPanel';
 import { DeleteProjectDialog, RemoveMemberDialog } from './dialogs';
-import { ConfirmDialog, Switch, api, cardClass, dangerOutlineButton, errorText, fieldClass, primaryButton, secondaryButton } from './ui';
+import { ConfirmDialog, Switch, api, errorText } from './ui';
 
 type Confirm = { kind: 'owner'; member: TeamMember } | { kind: 'leave' } | { kind: 'clear' } | { kind: 'reset' };
 
@@ -20,7 +19,6 @@ function SettingsContent() {
   const id = Number(useParams<{ id: string }>().id);
   const openMemberId = useSearchParams().get('member');
   const base = `/chats/${id}/settings`;
-  const { items, setItems, loading: listLoading, error: listError, reload: reloadList } = useChatItems();
 
   const [details, setDetails] = useState<ChatDetails | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -54,10 +52,7 @@ function SettingsContent() {
     return () => clearInterval(interval);
   }, [isSignedIn, reload]);
 
-  const refreshAll = useCallback(() => {
-    void reload();
-    void reloadList();
-  }, [reload, reloadList]);
+  const refreshAll = useCallback(() => void reload(), [reload]);
 
   const showError = useCallback((text: string) => setNotice({ text, error: true }), []);
 
@@ -79,7 +74,7 @@ function SettingsContent() {
     setSaved(false);
   };
 
-  const discard = () => {
+  const forgetDrafts = () => {
     setDraftName(null);
     setDraftDescription(null);
     setSaved(false);
@@ -95,10 +90,8 @@ function SettingsContent() {
         ...(nameChanged ? { name: next.name } : {}),
         ...(descriptionChanged ? { description: next.description } : {}),
       });
-      // The list and heading change straight away.
       setDetails({ ...details, ...next });
-      setItems((prev) => prev.map((item) => (item.key === `team-${id}` ? { ...item, name: next.name } : item)));
-      discard();
+      forgetDrafts();
       setSaved(true);
     } catch (err) {
       showError(errorText(err));
@@ -204,245 +197,111 @@ function SettingsContent() {
   };
 
   return (
-    <main className="bg-dark-primary pt-14 text-fg">
-      <div className="mx-auto flex h-[calc(100dvh-3.5rem-4.75rem-env(safe-area-inset-bottom))] max-w-[90rem] md:h-[calc(100dvh-3.5rem)]">
-        <ChatList
-          items={items}
-          loading={listLoading}
-          error={listError}
-          selectedKey={`team-${id}`}
-          onSelect={(item) => router.push(item.kind === 'team' ? `/chats?chat=${item.id}` : `/chats?dm=${item.id}`)}
-          className="hidden md:flex"
-        />
+    <main className="wrap wrap-narrow pb-28 pt-6">
+      <Link href={`/chats?chat=${id}`} className="link">Back to chat</Link>
+      <h1 className="h1 mt-1.5">{details ? `${details.name} chat` : 'Chat settings'}</h1>
+      {notice ? <p role="status" className={notice.error ? 'alert mt-6' : 'mt-6 rounded-lg bg-dark-tertiary px-[18px] py-3.5 font-semibold'}>{notice.text}</p> : null}
 
-        <div className="min-w-0 flex-1 overflow-y-auto">
-          {/* Phone header: back, title, Save */}
-          <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-dark-subtle bg-dark-primary px-2 py-2 md:hidden">
-            <Link href={`/chats?chat=${id}`} aria-label="Back to chat" className="flex h-11 w-11 items-center justify-center rounded-full">
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M15 6l-6 6 6 6" />
-              </svg>
-            </Link>
-            <h1 className="flex-1 text-center text-[17px] font-semibold">Chat settings</h1>
+      {!details ? (
+        loadError ? (
+          <>
+            <p className="lead-lg mb-7 mt-5">{loadError}</p>
+            <Link href="/chats" className="btn btn-blue">All chats</Link>
+          </>
+        ) : (
+          <div className="mt-9 h-[420px] animate-pulse rounded-xl bg-dark-tertiary" aria-busy="true" />
+        )
+      ) : (
+        <>
+          <section aria-label="Name and description" className="mt-9">
+            <label htmlFor="chat-name" className="field-label">Chat name</label>
+            <input id="chat-name" type="text" maxLength={CHAT_NAME_MAX} value={name} readOnly={!manager} onChange={(event) => edit(setDraftName)(event.target.value)} className="field" />
+            <p className="small mb-5 mt-2">Everyone in the chat sees it. The project keeps its own name.</p>
+            <label htmlFor="chat-description" className="field-label">Description, if you want one</label>
+            <textarea id="chat-description" maxLength={CHAT_DESCRIPTION_MAX} value={description} readOnly={!manager} onChange={(event) => edit(setDraftDescription)(event.target.value)} className="field !min-h-[88px]" />
             {manager ? (
-              <button type="button" onClick={() => void save()} disabled={!canSave} className="min-h-11 min-w-16 px-2 text-sm font-semibold text-accent-blue disabled:text-dark-muted">
-                {saved ? 'Saved' : 'Save'}
-              </button>
+              <div className="mt-[22px] flex flex-wrap items-center gap-3.5">
+                <button type="button" onClick={() => void save()} disabled={!canSave} className="btn btn-blue">{saving ? 'Saving...' : 'Save changes'}</button>
+                {saved ? <span role="status" className="font-[650]">Saved</span> : null}
+              </div>
             ) : (
-              <span className="w-11" />
+              <p className="small mt-3">Only the owner and admins can change these.</p>
             )}
-          </div>
+          </section>
 
-          <div className="mx-auto max-w-3xl space-y-4 px-4 py-4 md:px-8 md:py-6">
-            <div className="hidden md:block">
-              <Link href={`/chats?chat=${id}`} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-fg-secondary hover:text-fg">
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M15 6l-6 6 6 6" />
-                </svg>
-                Back to chat
-              </Link>
-              <h1 className="mt-1 text-2xl font-bold tracking-tight">Chat settings</h1>
-              {details ? (
-                <p className="mt-1 text-sm text-fg-secondary">
-                  Team chat for{' '}
-                  <Link href={`/projects/${id}`} className="text-accent-blue hover:underline">
-                    {details.projectName}
-                  </Link>
-                </p>
-              ) : null}
+          <MembersSection details={details} actions={actions} onChanged={refreshAll} onError={showError} />
+
+          {manager ? (
+            <section aria-labelledby="sec-link" className="mt-[72px]">
+              <h2 id="sec-link" className="h2-sm">Invite link</h2>
+              <div className="mt-5 flex flex-wrap items-center gap-3.5">
+                <input type="text" readOnly aria-label="Invite link" value={inviteUrl} onFocus={(event) => event.target.select()} className="field min-w-0 !w-auto flex-[1_1_300px]" />
+                <button type="button" onClick={() => void copy()} className="btn btn-blue">{copied ? 'Copied' : 'Copy link'}</button>
+                <button type="button" onClick={() => ask({ kind: 'reset' })} className="link">Make a new link</button>
+              </div>
+              <div className="row flex items-center justify-between gap-6">
+                <span>
+                  <strong id="lbl-approve" className="block text-[20px]">Approve everyone first</strong>
+                  <span className="mt-[3px] block text-[17px] text-fg-secondary">Turn this off to let anyone with the link join right away.</span>
+                </span>
+                <Switch labelId="lbl-approve" checked={details.inviteApproval} onChange={(next) => void update('', { inviteApproval: next })} />
+              </div>
+            </section>
+          ) : null}
+
+          <section aria-labelledby="sec-notifications" className="mt-[72px]">
+            <h2 id="sec-notifications" className="h2-sm">Notifications</h2>
+            <div className="row flex items-center justify-between gap-6">
+              <span>
+                <strong id="lbl-mute" className="block text-[20px]">Mute this chat</strong>
+                <span className="mt-[3px] block text-[17px] text-fg-secondary">Only for you. Messages still arrive.</span>
+              </span>
+              <Switch labelId="lbl-mute" checked={details.muted} onChange={(next) => void update('/preferences', { muted: next })} />
             </div>
+            <div className="row flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+              <span>
+                <strong className="block text-[20px]">Tell me about</strong>
+                <span className="mt-[3px] block text-[17px] text-fg-secondary">Only for you.</span>
+              </span>
+              <div role="group" aria-label="Tell me about" className="chips">
+                {NOTIFY_OPTIONS.map(([value, label]) => (
+                  <button key={value} type="button" aria-pressed={details.notifyFor === value} onClick={() => void update('/preferences', { notifyFor: value })} className="chip">{label}</button>
+                ))}
+              </div>
+            </div>
+          </section>
 
-            {notice ? (
-              <p role="status" className={`rounded-xl p-3 text-sm ${notice.error ? 'bg-danger-bg text-danger' : 'bg-success-bg text-success'}`}>
-                {notice.text}
-              </p>
+          <section aria-label="Leave, clear or delete" className="mt-[72px]">
+            {details.access !== 'owner' ? (
+              <div className="row flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <span className="min-w-0 flex-[1_1_300px]">
+                  <strong className="block text-[20px]">Leave chat</strong>
+                  <span className="mt-[3px] block text-[17px] text-fg-secondary">You stop seeing this chat. Your spot on the project stays filled.</span>
+                </span>
+                <button type="button" onClick={() => ask({ kind: 'leave' })} className="btn btn-soft">Leave chat</button>
+              </div>
             ) : null}
-
-            {!details ? (
-              loadError ? (
-                <div className={cardClass}>
-                  <p className="text-sm text-fg-secondary">{loadError}</p>
-                  <Link href="/chats" className={`${secondaryButton} mt-4`}>
-                    Back to Messages
-                  </Link>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="h-56 animate-pulse rounded-[20px] bg-dark-tertiary" />
-                  <div className="h-72 animate-pulse rounded-[20px] bg-dark-tertiary" />
-                </div>
-              )
-            ) : (
-              <>
-                <section aria-labelledby="sec-general" className={cardClass}>
-                  <h2 id="sec-general" className="hidden text-lg font-semibold tracking-tight md:block">
-                    General
-                  </h2>
-                  <div className="flex justify-center md:mt-4 md:justify-start">
-                    <span className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[var(--btn-primary-bg)] text-2xl font-semibold text-[var(--btn-primary-fg)]">
-                      {initialsOf(name || details.name)}
-                    </span>
-                  </div>
-                  <div className="mt-4">
-                    <div className="flex justify-between gap-3 text-sm">
-                      <label htmlFor="chat-name" className="font-medium">
-                        Chat name
-                      </label>
-                      <span className={name.length > CHAT_NAME_MAX ? 'text-danger' : 'text-dark-muted'}>
-                        {name.length} / {CHAT_NAME_MAX}
-                      </span>
-                    </div>
-                    <input
-                      id="chat-name"
-                      type="text"
-                      maxLength={CHAT_NAME_MAX}
-                      value={name}
-                      readOnly={!manager}
-                      onChange={(event) => edit(setDraftName)(event.target.value)}
-                      className={`${fieldClass} mt-1.5`}
-                    />
-                    <p className="mt-1.5 text-xs text-dark-muted">Everyone in the chat sees this name. It doesn’t change the project’s name.</p>
-                  </div>
-                  <div className="mt-4">
-                    <label htmlFor="chat-description" className="text-sm font-medium">
-                      Description <span className="font-normal text-dark-muted">(optional)</span>
-                    </label>
-                    <textarea
-                      id="chat-description"
-                      rows={3}
-                      maxLength={CHAT_DESCRIPTION_MAX}
-                      value={description}
-                      readOnly={!manager}
-                      onChange={(event) => edit(setDraftDescription)(event.target.value)}
-                      placeholder={manager ? 'What is this chat for?' : 'No description yet.'}
-                      className={`${fieldClass} mt-1.5 resize-none`}
-                    />
-                  </div>
-                  {manager ? (
-                    <div className="mt-4 hidden items-center gap-3 md:flex">
-                      <button type="button" onClick={() => void save()} disabled={!canSave} className={primaryButton}>
-                        {saving ? 'Saving...' : 'Save changes'}
-                      </button>
-                      <button type="button" onClick={discard} disabled={!dirty} className={secondaryButton}>
-                        Cancel
-                      </button>
-                      {saved ? (
-                        <span role="status" className="text-sm font-medium text-success">
-                          ✓ Saved
-                        </span>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <p className="mt-3 text-xs text-dark-muted">Only the owner and admins can change these.</p>
-                  )}
-                </section>
-
-                <MembersSection details={details} actions={actions} onChanged={refreshAll} onError={showError} />
-
-                {manager ? (
-                  <section aria-labelledby="sec-link" className={cardClass}>
-                    <h2 id="sec-link" className="text-lg font-semibold tracking-tight">
-                      Invite link
-                    </h2>
-                    <p className="mt-1 text-sm text-fg-secondary">Share it with people you want on the project.</p>
-                    <div className="mt-4 flex flex-wrap gap-3">
-                      <input
-                        type="text"
-                        readOnly
-                        aria-label="Invite link"
-                        value={inviteUrl}
-                        onFocus={(event) => event.target.select()}
-                        className={`${fieldClass} min-w-0 flex-1 basis-56`}
-                      />
-                      <button type="button" onClick={() => void copy()} className={primaryButton}>
-                        {copied ? 'Copied' : 'Copy link'}
-                      </button>
-                      <button type="button" onClick={() => ask({ kind: 'reset' })} className={secondaryButton}>
-                        Reset link
-                      </button>
-                    </div>
-                    <div className="mt-4 flex items-center justify-between gap-4">
-                      <span>
-                        <span id="lbl-approve" className="block text-sm font-medium">
-                          Approve requests before people join
-                        </span>
-                        <span className="block text-xs text-dark-muted">Turn off to let anyone with the link join right away.</span>
-                      </span>
-                      <Switch labelId="lbl-approve" checked={details.inviteApproval} onChange={(next) => void update('', { inviteApproval: next })} />
-                    </div>
-                  </section>
-                ) : null}
-
-                <section aria-labelledby="sec-notifications" className={cardClass}>
-                  <h2 id="sec-notifications" className="text-lg font-semibold tracking-tight">
-                    Notifications
-                  </h2>
-                  <div className="mt-3 flex items-center justify-between gap-4">
-                    <span>
-                      <span id="lbl-mute" className="block text-sm font-medium">
-                        Mute this chat
-                      </span>
-                      <span className="block text-xs text-dark-muted">Only for you. Hides the unread dot; messages still arrive.</span>
-                    </span>
-                    <Switch labelId="lbl-mute" checked={details.muted} onChange={(next) => void update('/preferences', { muted: next })} />
-                  </div>
-                  <label className="mt-3 block text-sm font-medium">
-                    Notify me about
-                    <select
-                      value={details.notifyFor}
-                      onChange={(event) => isNotifyFor(event.target.value) && void update('/preferences', { notifyFor: event.target.value })}
-                      className={`${fieldClass} mt-1.5`}
-                    >
-                      <option value="all">All new messages</option>
-                      <option value="mentions">Only @mentions</option>
-                      <option value="none">Nothing</option>
-                    </select>
-                  </label>
-                  <Link href={`/projects/${id}`} className="mt-3 flex min-h-11 items-center justify-between text-sm font-medium md:hidden">
-                    View project <span aria-hidden="true">›</span>
-                  </Link>
-                </section>
-
-                <section aria-labelledby="sec-danger" className={cardClass}>
-                  <h2 id="sec-danger" className="text-lg font-semibold tracking-tight text-danger">
-                    Danger zone
-                  </h2>
-                  <div className="mt-2 divide-y divide-dark-subtle">
-                    <DangerRow
-                      title="Leave chat"
-                      text={
-                        details.access === 'owner'
-                          ? 'You own this project. Hand ownership to another member before you leave.'
-                          : 'You stop seeing this chat. Your project spot stays filled.'
-                      }
-                      button="Leave chat"
-                      disabled={details.access === 'owner'}
-                      onClick={() => ask({ kind: 'leave' })}
-                    />
-                    {manager ? (
-                      <DangerRow
-                        title="Clear chat history"
-                        text="Deletes every message for everyone. Members stay in the chat. This can’t be undone."
-                        button="Clear history"
-                        onClick={() => ask({ kind: 'clear' })}
-                      />
-                    ) : null}
-                    {details.access === 'owner' ? (
-                      <DangerRow
-                        title="Delete project and chat"
-                        badge="Owner only"
-                        text={`Removes ${details.projectName} from Kvelpo, deletes this chat and every message for all members.`}
-                        button="Delete project"
-                        onClick={() => setDeleting(true)}
-                      />
-                    ) : null}
-                  </div>
-                </section>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
+            {manager ? (
+              <div className="row flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <span className="min-w-0 flex-[1_1_300px]">
+                  <strong className="block text-[20px]">Clear chat history</strong>
+                  <span className="mt-[3px] block text-[17px] text-fg-secondary">Deletes every message for everyone. This can&apos;t be undone.</span>
+                </span>
+                <button type="button" onClick={() => ask({ kind: 'clear' })} className="btn btn-soft">Clear history</button>
+              </div>
+            ) : null}
+            {details.access === 'owner' ? (
+              <div className="panel-danger mt-14">
+                <h2 className="h4">Delete {details.projectName} and its chat</h2>
+                <p className="mb-[22px] mt-2.5 max-w-[62ch] text-[19px]">
+                  The project leaves Explore, all messages are deleted for {details.members.length === 1 ? 'you' : `all ${details.members.length} people`}, and open applications are cancelled. This can&apos;t be undone.
+                </p>
+                <button type="button" onClick={() => setDeleting(true)} className="btn btn-danger">Delete project</button>
+              </div>
+            ) : null}
+          </section>
+        </>
+      )}
 
       {details && openMember ? (
         <MemberPanel
@@ -483,40 +342,15 @@ function SettingsContent() {
   );
 }
 
-function DangerRow({
-  title,
-  badge,
-  text,
-  button,
-  disabled,
-  onClick,
-}: {
-  title: string;
-  badge?: string;
-  text: string;
-  button: string;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-      <span>
-        <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-          {title}
-          {badge ? <span className="rounded-full bg-dark-tertiary px-2 py-0.5 text-[11px] font-medium text-fg-secondary">{badge}</span> : null}
-        </span>
-        <span className="block text-xs leading-relaxed text-fg-secondary">{text}</span>
-      </span>
-      <button type="button" disabled={disabled} onClick={onClick} className={dangerOutlineButton}>
-        {button}
-      </button>
-    </div>
-  );
-}
+const NOTIFY_OPTIONS: [NotifyFor, string][] = [
+  ['all', 'Every message'],
+  ['mentions', 'Only @mentions'],
+  ['none', 'Nothing'],
+];
 
 export default function ChatSettingsPage() {
   return (
-    <Suspense fallback={<div className="p-10 pt-24 text-center text-fg-secondary">Loading...</div>}>
+    <Suspense fallback={<main className="wrap pt-11 text-fg-secondary">Loading...</main>}>
       <SettingsContent />
     </Suspense>
   );

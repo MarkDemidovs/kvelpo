@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import LegalPageShell from "~/app/_components/LegalPageShell";
+import FourteenDays from "~/app/_components/FourteenDays";
 import ModelWithdrawalForm from "~/app/_components/ModelWithdrawalForm";
 import WithdrawContract from "~/app/_components/WithdrawContract";
 import { LangProvider } from "~/app/_components/LangProvider";
@@ -11,13 +12,13 @@ export const metadata: Metadata = {
   alternates: { canonical: "/lv/withdrawal", languages: { lv: "/lv/withdrawal", en: "/withdrawal" } },
 };
 
-const h2 = "text-xl font-semibold text-fg mb-4";
+const h2 = "h4 mb-3";
 
 export default function WithdrawalPageLv() {
   return (
-    <LegalPageShell title="Atteikuma tiesības" lang="lv" alternateHref="/withdrawal">
+    <LegalPageShell title="Jums ir 14 dienas." intro={<FourteenDays label="Četrpadsmit dienas" />} lang="lv" alternateHref="/withdrawal">
       <section className="space-y-3 text-sm">
-        <h2 className={h2}>Jūsu 14 dienas</h2>
+        <h2 className={h2}>Atteikuma tiesības</h2>
         <p>Ja esat patērētājs, 14 dienu laikā varat atteikties no kvelpo pirkuma, nenorādot iemeslu.</p>
         <ul className="list-disc space-y-1 pl-5">
           <li><strong>Pro abonements:</strong> izmantojiet pogu zemāk (vai to pašu pogu sadaļā Dalība). Pro beidzas nekavējoties, un mēs atmaksājam maksājuma daļu par laiku, ko neizmantojāt. Tas atšķiras no atcelšanas norēķinu portālā, kas tikai aptur nākamo atjaunošanu.</li>

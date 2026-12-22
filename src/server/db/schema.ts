@@ -169,6 +169,9 @@ export const projects = createTable("project", (d) => ({
   isDraft: d.boolean().notNull().default(false),
   // Pushed to the top of Explore (with a "Featured" label) until this time.
   boostedUntil: d.timestamp({ withTimezone: true }),
+  // The cover's stripes (src/lib/cover.ts); null means a look worked out from the id.
+  coverShape: d.varchar({ length: 16 }),
+  coverBackground: d.varchar({ length: 16 }),
   createdAt: d
     .timestamp({ withTimezone: true })
     .$defaultFn(() => new Date())
