@@ -48,7 +48,7 @@ export default function SupportForm() {
 
   if (sent) {
     return (
-      <div className="panel">
+      <div role="status" className="panel enter">
         <p className="h2-sm">Got it.</p>
         <p className="lead mt-3">
           We&apos;ll reply to <span className="text-fg">{email}</span>. Keep an eye on your spam folder just in case.

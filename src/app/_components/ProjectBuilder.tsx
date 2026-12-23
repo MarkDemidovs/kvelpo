@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import ChipGroup from "./ChipGroup";
 import SkillPicker from "./SkillPicker";
-import Stripes from "./Stripes";
+import StripeButton, { stripeFilled } from "./StripeButton";
+import Stripes, { DRAW_MS } from "./Stripes";
+import { useSlide } from "./useSlide";
 import { isProjectCategory, PROJECT_CATEGORIES, type ProjectCategory } from "~/lib/categories";
 import { backgroundCss, COVER_BACKGROUNDS, coverOf, lanesFor, needsText, SHAPE_GROUPS, shapeLabel, type CoverBackground, type CoverShape } from "~/lib/cover";
 import { SKILL_GROUPS } from "~/lib/skills";
@@ -30,7 +33,9 @@ interface RoleDraft {
   slotsNeeded: number;
 }
 
+const CATEGORY_OPTIONS = PROJECT_CATEGORIES.map((category) => ({ value: category, label: category }));
 const STEPS = ["1. The idea", "2. Roles", "3. Review and post"] as const;
+const STEP = "min-h-[58px] rounded-lg px-[clamp(10px,1.25vw,18px)] py-2 text-left text-[18px] font-[650] leading-[1.2] max-md:text-[16px]";
 const NAME_LIMIT = 34;
 const ROLE_LIMIT = 28;
 const DESCRIPTION_LIMIT = 500;
@@ -55,7 +60,19 @@ export default function ProjectBuilder({ project }: { project?: EditableProject 
   const [error, setError] = useState<string | null>(null);
   const [limitReached, setLimitReached] = useState(false);
   const [postedId, setPostedId] = useState<number | null>(null);
+  /** Post was pressed: its button fills with yellow, then the whole picture draws itself. */
+  const [posting, setPosting] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  /** The first step is there from the start. Only what comes after it slides in. */
+  const [moved, setMoved] = useState(false);
   const topRef = useRef<HTMLDivElement>(null);
+  const stepsRef = useSlide<HTMLDivElement>();
+
+  useEffect(() => {
+    if (!drawing) return;
+    const timer = setTimeout(() => setDrawing(false), DRAW_MS);
+    return () => clearTimeout(timer);
+  }, [drawing]);
 
   const editing = Boolean(project);
   const teamSize = Math.max(1, project?.team.length ?? 1);
@@ -73,12 +90,14 @@ export default function ProjectBuilder({ project }: { project?: EditableProject 
   const goTo = (next: number) => {
     setError(null);
     setStep(next);
+    setMoved(true);
     setHovered(null);
     topRef.current?.scrollIntoView({ block: "start" });
   };
 
   const fail = (message: string, atStep: number) => {
     setStep(atStep);
+    setMoved(true);
     setError(message);
   };
 
@@ -122,6 +141,9 @@ export default function ProjectBuilder({ project }: { project?: EditableProject 
     setBusy(true);
     setError(null);
     setLimitReached(false);
+    const post = !asDraft && !editing;
+    if (post) setPosting(true);
+    const filled = stripeFilled();
     try {
       const res = await fetch(project ? `/api/projects/${project.id}` : "/api/projects", {
         method: project ? "PATCH" : "POST",
@@ -145,10 +167,14 @@ export default function ProjectBuilder({ project }: { project?: EditableProject 
       if (project) router.push(`/projects/${project.id}`);
       else if (asDraft) router.push(data?.id ? `/projects/${data.id}` : "/projects");
       else {
+        await filled;
+        setMoved(true);
+        setDrawing(true);
         setPostedId(data?.id ?? 0);
         topRef.current?.scrollIntoView({ block: "start" });
       }
     } catch (err) {
+      setPosting(false);
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
@@ -168,6 +194,7 @@ export default function ProjectBuilder({ project }: { project?: EditableProject 
     void save(false);
   };
 
+  const stepLabel = (index: number) => (editing && index === 2 ? "3. Review and save" : STEPS[index]);
   const posted = postedId !== null;
   const heading = posted ? "Your project is posted." : ["What's the idea?", "Who do you need?", editing ? "Ready to save?" : "Ready to post?"][step];
 
@@ -188,24 +215,29 @@ export default function ProjectBuilder({ project }: { project?: EditableProject 
     <main className="wrap pb-28 pt-8">
       <div ref={topRef} />
       {!posted ? (
-        <div role="group" aria-label="Steps" className="grid grid-cols-3 gap-1.5">
+        <div ref={stepsRef} role="group" aria-label="Steps" className="slide grid grid-cols-3 gap-1.5">
           {STEPS.map((label, index) => (
             <button
               key={label}
               type="button"
               aria-current={index === step ? "step" : undefined}
+              data-on={index === step}
               onClick={() => goTo(index)}
-              className={`min-h-[58px] rounded-lg px-[clamp(10px,1.25vw,18px)] py-2 text-left text-[18px] font-[650] leading-[1.2] max-md:text-[16px] ${index === step ? "bg-blue text-white" : index < step ? "bg-sky text-navy" : "bg-dark-tertiary"}`}
+              className={`${STEP} ${index === step ? "bg-blue text-white" : index < step ? "bg-sky text-navy" : "bg-dark-tertiary"}`}
             >
-              {editing && index === 2 ? "3. Review and save" : label}
+              {stepLabel(index)}
             </button>
           ))}
+          <div aria-hidden="true" className="slide-marker slide-fill slide-blue grid grid-cols-3 gap-1.5">
+            {STEPS.map((label, index) => <span key={label} className={`${STEP} flex items-center`}>{stepLabel(index)}</span>)}
+          </div>
         </div>
       ) : null}
       <h1 className="h1 mb-9 mt-10 !text-[clamp(40px,5.2vw,74px)]">{heading}</h1>
 
       <div className="flex flex-wrap items-start gap-x-[clamp(36px,5vw,88px)] gap-y-10">
-        <form onSubmit={submit} className="grid min-w-0 flex-[1_1_460px] grid-cols-[minmax(0,1fr)] gap-8 max-md:basis-full">
+        <form onSubmit={submit} className="min-w-0 flex-[1_1_460px] max-md:basis-full">
+          <div key={posted ? "posted" : step} className={`grid grid-cols-[minmax(0,1fr)] gap-8 ${moved ? "enter" : ""}`}>
           {posted ? (
             <div aria-live="polite" className="grid gap-[22px]">
               <p className="lead">{title} is in Explore now. When someone applies, you get a message in your inbox.</p>
@@ -226,11 +258,7 @@ export default function ProjectBuilder({ project }: { project?: EditableProject 
               </div>
               <div>
                 <p className="field-label">Category</p>
-                <div role="group" aria-label="Category" className="chips">
-                  {PROJECT_CATEGORIES.map((option) => (
-                    <button key={option} type="button" aria-pressed={category === option} onClick={() => setCategory(option)} className="chip">{option}</button>
-                  ))}
-                </div>
+                <ChipGroup label="Category" options={CATEGORY_OPTIONS} value={category} onChange={setCategory} />
               </div>
               <div>
                 <p className="field-label">Background</p>
@@ -367,18 +395,23 @@ export default function ProjectBuilder({ project }: { project?: EditableProject 
               ) : null}
               {alert}
               <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3">
-                <button type="submit" disabled={busy} className="btn btn-blue !min-h-[58px] !text-[20px]">{editing ? (busy ? "Saving..." : "Save changes") : busy ? "Posting..." : "Post project"}</button>
+                {editing ? (
+                  <button type="submit" disabled={busy} className="btn btn-blue !min-h-[58px] !text-[20px]">{busy ? "Saving..." : "Save changes"}</button>
+                ) : (
+                  <StripeButton type="submit" disabled={busy} filled={posting} color="var(--yellow)" className="btn-blue !min-h-[58px] !text-[20px]">Post project</StripeButton>
+                )}
                 <button type="button" onClick={() => goTo(1)} className="btn btn-soft !min-h-[58px]">Back</button>
                 {!editing ? <button type="button" disabled={busy} onClick={() => void save(true)} className="link">Save draft</button> : null}
               </div>
               {!editing ? <p className="small">Everyone on Kvelpo can see it once it&apos;s posted. You can change it later.</p> : null}
             </>
           )}
+          </div>
         </form>
 
-        <div className="sticky top-6 min-w-0 flex-[1.2_1_460px] max-md:top-2 max-md:z-10 max-md:order-first max-md:basis-full">
+        <div className="sticky top-[100px] min-w-0 flex-[1.2_1_460px] max-md:top-16 max-md:z-10 max-md:order-first max-md:basis-full">
           <div className="overflow-hidden rounded-xl">
-            <Stripes route={shape} lanes={lanes} background={background} height="clamp(190px, 36vw, 520px)" label="Your project as stripes" />
+            <Stripes key={posted ? "posted" : "preview"} play={drawing} route={shape} lanes={lanes} background={background} height="clamp(190px, 36vw, 520px)" label="Your project as stripes" />
           </div>
           <div className="max-md:hidden">
             <h2 className="mt-[22px] text-[clamp(32px,3.4vw,48px)] font-bold leading-[1.04] tracking-[-0.035em] [font-stretch:114%] [overflow-wrap:anywhere]">{title}</h2>

@@ -1,17 +1,31 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@clerk/nextjs';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import ChipGroup from '~/app/_components/ChipGroup';
 import SignInRequired from '~/app/_components/SignInRequired';
+import SwapLabel from '~/app/_components/SwapLabel';
 import { CHAT_DESCRIPTION_MAX, CHAT_NAME_MAX, canManage, type ChatDetails, type NotifyFor, type TeamMember } from '~/lib/chat-settings';
 import MembersSection, { type MemberActions } from './Members';
 import MemberPanel from './MemberPanel';
 import { DeleteProjectDialog, RemoveMemberDialog } from './dialogs';
 import { ConfirmDialog, Switch, api, errorText } from './ui';
 
+/** How long Undo stays after removing someone. Only then are they really removed. */
+const UNDO_MS = 6000;
+
+interface Leaving {
+  member: TeamMember;
+  alsoProject: boolean;
+  /** Undo is over: the server has been asked. */
+  final?: boolean;
+}
+
 type Confirm = { kind: 'owner'; member: TeamMember } | { kind: 'leave' } | { kind: 'clear' } | { kind: 'reset' };
+
+const removeUrl = (id: number, { member, alsoProject }: Leaving) => `/api/chats/${id}/members/${encodeURIComponent(member.userId)}${alsoProject ? '?project=1' : ''}`;
 
 function SettingsContent() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -55,6 +69,55 @@ function SettingsContent() {
   const refreshAll = useCallback(() => void reload(), [reload]);
 
   const showError = useCallback((text: string) => setNotice({ text, error: true }), []);
+
+  // Someone who was just removed. The server only hears about it once Undo is over,
+  // or when this page is left.
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
+  const waiting = useRef<{ item: Leaving; timer: ReturnType<typeof setTimeout> } | null>(null);
+
+  const removeForGood = useCallback(async () => {
+    if (!waiting.current) return;
+    const { item, timer } = waiting.current;
+    clearTimeout(timer);
+    waiting.current = null;
+    setLeaving((current) => (current === item ? { ...item, final: true } : current));
+    try {
+      await api(removeUrl(id, item), 'DELETE');
+      await reload();
+    } catch (err) {
+      showError(errorText(err));
+    }
+    setLeaving((current) => (current?.member.userId === item.member.userId ? null : current));
+  }, [id, reload, showError]);
+
+  const removeSoon = (member: TeamMember, alsoProject: boolean) => {
+    void removeForGood(); // someone else may still be waiting
+    const item = { member, alsoProject };
+    waiting.current = { item, timer: setTimeout(() => void removeForGood(), UNDO_MS) };
+    setLeaving(item);
+  };
+
+  const undoRemove = () => {
+    if (!waiting.current) return;
+    clearTimeout(waiting.current.timer);
+    waiting.current = null;
+    setLeaving(null);
+  };
+
+  useEffect(() => {
+    const flush = () => {
+      if (!waiting.current) return;
+      const { item, timer } = waiting.current;
+      clearTimeout(timer);
+      waiting.current = null;
+      void fetch(removeUrl(id, item), { method: 'DELETE', keepalive: true });
+    };
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, [id]);
 
   if (isLoaded && !isSignedIn) {
     return <SignInRequired title="Sign in to see your messages" message="Every project you own or join gets a team chat here." />;
@@ -190,7 +253,7 @@ function SettingsContent() {
     try {
       await navigator.clipboard.writeText(`${window.location.protocol}//${inviteUrl}`);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      setTimeout(() => setCopied(false), 2000);
     } catch {
       showError('Couldn’t copy. Select the link and copy it yourself.');
     }
@@ -221,22 +284,22 @@ function SettingsContent() {
             <textarea id="chat-description" maxLength={CHAT_DESCRIPTION_MAX} value={description} readOnly={!manager} onChange={(event) => edit(setDraftDescription)(event.target.value)} className="field !min-h-[88px]" />
             {manager ? (
               <div className="mt-[22px] flex flex-wrap items-center gap-3.5">
-                <button type="button" onClick={() => void save()} disabled={!canSave} className="btn btn-blue">{saving ? 'Saving...' : 'Save changes'}</button>
-                {saved ? <span role="status" className="font-[650]">Saved</span> : null}
+                <button type="button" onClick={() => void save()} disabled={!canSave && !saved} className="btn btn-blue"><SwapLabel on={saved} before="Save changes" after="Saved" /></button>
+                {saved ? <span role="status" className="sr-only">Saved</span> : null}
               </div>
             ) : (
               <p className="small mt-3">Only the owner and admins can change these.</p>
             )}
           </section>
 
-          <MembersSection details={details} actions={actions} onChanged={refreshAll} onError={showError} />
+          <MembersSection details={details} actions={actions} leaving={leaving} onUndo={undoRemove} onChanged={refreshAll} onError={showError} />
 
           {manager ? (
             <section aria-labelledby="sec-link" className="mt-[72px]">
               <h2 id="sec-link" className="h2-sm">Invite link</h2>
               <div className="mt-5 flex flex-wrap items-center gap-3.5">
                 <input type="text" readOnly aria-label="Invite link" value={inviteUrl} onFocus={(event) => event.target.select()} className="field min-w-0 !w-auto flex-[1_1_300px]" />
-                <button type="button" onClick={() => void copy()} className="btn btn-blue">{copied ? 'Copied' : 'Copy link'}</button>
+                <button type="button" onClick={() => void copy()} className="btn btn-blue"><SwapLabel on={copied} before="Copy link" after="Copied" /></button>
                 <button type="button" onClick={() => ask({ kind: 'reset' })} className="link">Make a new link</button>
               </div>
               <div className="row flex items-center justify-between gap-6">
@@ -263,11 +326,7 @@ function SettingsContent() {
                 <strong className="block text-[20px]">Tell me about</strong>
                 <span className="mt-[3px] block text-[17px] text-fg-secondary">Only for you.</span>
               </span>
-              <div role="group" aria-label="Tell me about" className="chips">
-                {NOTIFY_OPTIONS.map(([value, label]) => (
-                  <button key={value} type="button" aria-pressed={details.notifyFor === value} onClick={() => void update('/preferences', { notifyFor: value })} className="chip">{label}</button>
-                ))}
-              </div>
+              <ChipGroup label="Tell me about" options={NOTIFY_OPTIONS} value={details.notifyFor} onChange={(value) => void update('/preferences', { notifyFor: value })} />
             </div>
           </section>
 
@@ -317,10 +376,10 @@ function SettingsContent() {
           details={details}
           member={removing}
           onClose={() => setRemoving(null)}
-          onRemoved={() => {
+          onRemove={(alsoProject) => {
+            removeSoon(removing, alsoProject);
             setRemoving(null);
             router.replace(base, { scroll: false });
-            refreshAll();
           }}
         />
       ) : null}
@@ -342,10 +401,10 @@ function SettingsContent() {
   );
 }
 
-const NOTIFY_OPTIONS: [NotifyFor, string][] = [
-  ['all', 'Every message'],
-  ['mentions', 'Only @mentions'],
-  ['none', 'Nothing'],
+const NOTIFY_OPTIONS: { value: NotifyFor; label: string }[] = [
+  { value: 'all', label: 'Every message' },
+  { value: 'mentions', label: 'Only @mentions' },
+  { value: 'none', label: 'Nothing' },
 ];
 
 export default function ChatSettingsPage() {

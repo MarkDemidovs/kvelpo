@@ -8,8 +8,11 @@ import { PROJECT_CATEGORIES, type ProjectCategory } from "~/lib/categories";
 import { coverOf } from "~/lib/cover";
 import { isPro } from "~/lib/membership";
 import { SKILL_GROUPS } from "~/lib/skills";
+import ChipGroup from "./ChipGroup";
 import { useLang } from "./LangProvider";
 import { CoverSkeletons, ProjectCover, type CoverProject } from "./ProjectCover";
+
+const CATEGORIES = (["All", ...PROJECT_CATEGORIES] as const).map((category) => ({ value: category, label: category }));
 
 type Project = CoverProject & { isPublic: boolean };
 
@@ -167,13 +170,7 @@ export default function Explore() {
       </div>
 
       <div className="mt-[26px] flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
-        <div role="group" aria-label="Category" className="chips">
-          {(["All", ...PROJECT_CATEGORIES] as const).map((option) => (
-            <button key={option} type="button" aria-pressed={category === option} onClick={() => setCategory(option)} className="chip">
-              {option}
-            </button>
-          ))}
-        </div>
+        <ChipGroup label="Category" options={CATEGORIES} value={category} onChange={setCategory} />
         <select value={sort} onChange={(event) => setSort(event.target.value as Sort)} aria-label="Sort by" className="field !h-[46px] !w-auto">
           {SORT_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>

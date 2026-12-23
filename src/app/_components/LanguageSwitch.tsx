@@ -4,9 +4,12 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { setLangAction } from "~/app/actions/lang";
 import type { Lang } from "~/lib/i18n";
+import ChipGroup from "./ChipGroup";
 import { useLang } from "./LangProvider";
 
 const labels: Record<Lang, string> = { en: "English", lv: "Latviešu" };
+
+const LANGS = (["en", "lv"] as const).map((lang) => ({ value: lang, label: labels[lang], lang }));
 
 function useLangSwitch() {
   const current = useLang();
@@ -25,13 +28,7 @@ function useLangSwitch() {
 /** The same switch as chips, for settings. */
 export function LanguageChips() {
   const { current, pending, pick } = useLangSwitch();
-  return (
-    <div className="chips" role="group" aria-label="Language">
-      {(["en", "lv"] as const).map((lang) => (
-        <button key={lang} type="button" onClick={() => pick(lang)} disabled={pending} aria-pressed={lang === current} lang={lang} className="chip">{labels[lang]}</button>
-      ))}
-    </div>
-  );
+  return <ChipGroup label="Language" options={LANGS} value={current} onChange={pick} disabled={pending} />;
 }
 
 /** Footer switch between English and Latvian. Sets a functional cookie only when clicked. */

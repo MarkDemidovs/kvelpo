@@ -7,7 +7,8 @@ import { useParams, useRouter } from 'next/navigation';
 import SignInRequired from '~/app/_components/SignInRequired';
 import LaneHero, { type HeroLane } from '~/app/_components/LaneHero';
 import { api, errorText } from '~/app/chats/[id]/settings/ui';
-import { lanesFor } from '~/lib/cover';
+import StripeButton, { stripeFilled } from '~/app/_components/StripeButton';
+import { laneCss, lanesFor } from '~/lib/cover';
 
 interface Invite {
   projectId: number;
@@ -26,6 +27,8 @@ export default function JoinPage() {
   const [invite, setInvite] = useState<Invite | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Your stripe starts filling on the click, and empties again if joining fails. */
+  const [filled, setFilled] = useState(false);
   const url = `/api/join/${encodeURIComponent(code)}`;
 
   useEffect(() => {
@@ -41,15 +44,19 @@ export default function JoinPage() {
 
   const join = async () => {
     setBusy(true);
+    setFilled(true);
     setError(null);
+    const full = stripeFilled();
     try {
       const result = await api<{ status: 'joined' | 'requested'; projectId: number }>(url, 'POST');
+      await full;
       if (result.status === 'joined') {
         router.push(`/chats?chat=${result.projectId}`);
         return;
       }
       setInvite((current) => (current ? { ...current, requested: true } : current));
     } catch (err) {
+      setFilled(false);
       setError(errorText(err));
     }
     setBusy(false);
@@ -71,8 +78,8 @@ export default function JoinPage() {
     );
   }
 
-  const joined = invite.member || invite.requested;
-  const lanes = lanesFor('Navy', invite.memberCount, invite.member ? 0 : 1, () => invite.requested).map(
+  const joined = invite.member || invite.requested || filled;
+  const lanes = lanesFor('Navy', invite.memberCount, invite.member ? 0 : 1, () => invite.requested || filled).map(
     (lane, index): HeroLane => ({ ...lane, text: index === 0 ? invite.projectName : index < invite.memberCount ? 'Team member' : joined ? 'You' : '+ You' }),
   );
 
@@ -91,10 +98,10 @@ export default function JoinPage() {
             {invite.member ? (
               <Link href={`/chats?chat=${invite.projectId}`} className="btn btn-white btn-lg">Open chat</Link>
             ) : invite.requested ? (
-              <p className="text-[22px] font-[650]">You asked to join. The answer comes to your inbox.</p>
+              <p className="enter text-[22px] font-[650]">You asked to join. The answer comes to your inbox.</p>
             ) : (
               <>
-                <button type="button" onClick={() => void join()} disabled={busy} className="btn btn-white btn-lg">{busy ? 'One moment...' : invite.needsApproval ? 'Ask to join' : 'Join the team'}</button>
+                <StripeButton filled={filled} color={laneCss(lanes[lanes.length - 1]!.color, 'Navy')} onClick={() => void join()} disabled={busy} className="btn-white btn-lg">{invite.needsApproval ? 'Ask to join' : 'Join the team'}</StripeButton>
                 <Link href={`/projects/${invite.projectId}`} className="btn btn-glass btn-lg">Look at the project</Link>
               </>
             )}

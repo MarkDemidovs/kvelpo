@@ -143,7 +143,7 @@ export default function ProjectPage() {
     setError(null);
     setJustSent(false);
     setPicked((current) => (!scroll && current?.roleId === roleId && current.seat === seat ? null : { roleId, seat }));
-    if (scroll) bandRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (scroll) bandRef.current?.scrollIntoView({ block: "start" });
   };
 
   const team = project.team.length > 0 ? project.team : [{ name: ownerName, userId: project.clerkUserId, roleTitle: null, owner: true }];
@@ -245,7 +245,7 @@ export default function ProjectPage() {
               </div>
             </div>
           ) : pickedRole ? (
-            <form onSubmit={(event) => void send(event)} className="flex flex-wrap items-start gap-x-16 gap-y-6">
+            <form onSubmit={(event) => void send(event)} className="enter flex flex-wrap items-start gap-x-16 gap-y-6">
               <div className="flex-[1_1_280px]">
                 <h2 className="text-[38px] font-bold leading-[1.05] tracking-[-0.035em] [font-stretch:114%] [overflow-wrap:anywhere]">{pickedRole.title}</h2>
                 {pickedRole.description ? <p className="mt-2.5 text-[19px] text-[#E3E9FA]">{pickedRole.description}</p> : null}
@@ -260,7 +260,7 @@ export default function ProjectPage() {
               </div>
             </form>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+            <div key={justSent ? "sent" : "team"} className={`flex flex-wrap items-center justify-between gap-x-8 gap-y-4 ${justSent ? "enter" : ""}`}>
               <p className="h3 leading-tight">
                 {membership
                   ? `You're on the team${membership.roleTitle ? `. You do ${membership.roleTitle}` : ""}.`

@@ -4,6 +4,7 @@ import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import Applicants, { type Applicant } from "~/app/_components/Applicants";
+import ChipGroup from "~/app/_components/ChipGroup";
 import { useInbox } from "~/app/_components/InboxContext";
 import { CoverSkeletons, openSpots, ProjectCover, type CoverProject } from "~/app/_components/ProjectCover";
 import SignInRequired from "~/app/_components/SignInRequired";
@@ -105,11 +106,7 @@ export default function MyProjectsPage() {
         <>
           <div className="wrap pt-11">
             {owned!.length > 1 ? (
-              <div role="group" aria-label="Your projects" className="chips mb-8">
-                {owned!.map((project) => (
-                  <button key={project.id} type="button" aria-pressed={project.id === selected.id} onClick={() => setSelectedId(project.id)} className="chip">{project.name}</button>
-                ))}
-              </div>
+              <ChipGroup label="Your projects" className="mb-8" options={owned!.map((project) => ({ value: project.id, label: project.name }))} value={selected.id} onChange={setSelectedId} />
             ) : null}
             <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
               <h1 className="h1 min-w-0"><Link href={`/projects/${selected.id}`} className="hover:text-accent-blue">{selected.name}</Link></h1>

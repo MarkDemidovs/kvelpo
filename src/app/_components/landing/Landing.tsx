@@ -2,10 +2,14 @@
 
 import { SignInButton } from "@clerk/nextjs";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import AcceptRow from "../AcceptRow";
 import LaneHero, { type HeroLane } from "../LaneHero";
 import { useT } from "../LangProvider";
-import Stripes from "../Stripes";
+import Magnetic from "../Magnetic";
+import StripeButton from "../StripeButton";
+import Stripes, { DRAW_MS } from "../Stripes";
+import { useSlide } from "../useSlide";
 import { needsText, type StripeBackground } from "~/lib/cover";
 import { formatPrice, PRICING } from "~/lib/pricing";
 import { SKILL_GROUPS } from "~/lib/skills";
@@ -14,9 +18,11 @@ import type { LaneColor, RouteName } from "~/lib/stripes";
 /** Opens the sign-in window, then goes straight to a new project. */
 function PostButton({ className, children }: { className: string; children: string }) {
   return (
-    <SignInButton mode="modal" forceRedirectUrl="/new">
-      <button type="button" className={className}>{children}</button>
-    </SignInButton>
+    <Magnetic>
+      <SignInButton mode="modal" forceRedirectUrl="/new">
+        <button type="button" className={className}>{children}</button>
+      </SignInButton>
+    </Magnetic>
   );
 }
 
@@ -26,6 +32,11 @@ const HERO: [string, LaneColor][] = [["You", "W"], ["UI Design", "C"], ["Marketi
 
 function Hero() {
   const [on, setOn] = useState([true, true, true, false, false]);
+  const [drawing, setDrawing] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setDrawing(false), DRAW_MS);
+    return () => clearTimeout(timer);
+  }, []);
   const lanes = HERO.map(([name, color], index): HeroLane => ({
     color,
     open: !on[index],
@@ -44,7 +55,7 @@ function Hero() {
         </div>
       </div>
       <div className="h-[340px] max-md:hidden" />
-      <LaneHero route="hero" lanes={lanes} background="Blue" label="You and your team as stripes" />
+      <LaneHero route="hero" lanes={lanes} background="Blue" label="You and your team as stripes" play={drawing} />
     </section>
   );
 }
@@ -60,6 +71,7 @@ const STEPS = [
 
 function Steps() {
   const [step, setStep] = useState(1);
+  const ref = useSlide<HTMLDivElement>({ line: "top" });
   return (
     <section className="pb-[104px] pt-28">
       <div className="wrap"><h2 className="h2 max-w-[760px]">It starts with one line. Yours.</h2></div>
@@ -67,13 +79,14 @@ function Steps() {
         <Stripes route="wide" lanes={STEPS[step]![2]} background="White" height="clamp(230px, 29vw, 460px)" label="The team growing step by step" />
       </div>
       <div className="wrap">
-        <div role="group" aria-label="Steps" className="grid gap-x-7 md:grid-cols-4">
+        <div ref={ref} role="group" aria-label="Steps" className="slide slide-plain step-line grid gap-x-7 md:grid-cols-4">
           {STEPS.map(([title, body], index) => (
-            <button key={title} type="button" aria-pressed={step === index} onClick={() => setStep(index)} className={`border-t-4 pb-3.5 pt-5 text-left ${step === index ? "border-[var(--lane-blue)]" : "border-dark-subtle"}`}>
+            <button key={title} type="button" aria-pressed={step === index} data-on={step === index} onClick={() => setStep(index)} className={`border-t-4 pb-3.5 pt-5 text-left ${step === index ? "border-[var(--lane-blue)]" : "border-dark-subtle"}`}>
               <span className="block text-[24px] font-bold leading-[1.15] tracking-[-0.02em] [font-stretch:112%]">{title}</span>
               <span className="mt-2 block text-fg-secondary">{body}</span>
             </button>
           ))}
+          <span aria-hidden="true" className="slide-marker slide-line !h-1 bg-[var(--lane-blue)]" />
         </div>
       </div>
     </section>
@@ -133,21 +146,26 @@ function Applying() {
       {APPLICANTS.map((person) => {
         const on = accepted.includes(person.name);
         return (
-          <div key={person.name} className="mb-2 flex min-h-[104px] flex-wrap items-center">
-            <div className="bar flex min-h-[104px] shrink-0 grow-0 items-center justify-between gap-5 py-4 pl-[var(--side)] pr-6 text-navy max-md:!basis-full" style={{ flexBasis: on ? "100%" : "36%", background: person.color }}>
-              <span>
+          <AcceptRow
+            key={person.name}
+            color={person.color}
+            accepted={on}
+            person={
+              <>
                 <strong className="block text-[clamp(24px,2.4vw,34px)] leading-[1.1] tracking-[-0.03em] [font-stretch:112%]">{person.name}</strong>
                 {person.role}
-              </span>
-              {on ? <button type="button" className="btn btn-navy md:mr-[clamp(0px,2.6vw,36px)]" onClick={() => setAccepted((list) => list.filter((name) => name !== person.name))}>On the team. Undo</button> : null}
-            </div>
-            {!on ? (
-              <div className="flex min-w-0 flex-[1_1_320px] flex-wrap items-center justify-between gap-x-7 gap-y-3.5 py-4 pl-[clamp(18px,2.6vw,40px)] pr-[var(--side)]">
-                <p className="flex-[1_1_300px] text-[20px] leading-[1.4]">{person.message}</p>
-                <button type="button" className="btn btn-white" onClick={() => setAccepted((list) => [...list, person.name])}>Accept</button>
-              </div>
-            ) : null}
-          </div>
+              </>
+            }
+            done={
+              <>
+                <strong className="text-[22px]">On the team</strong>
+                <button type="button" aria-label={`Undo, ${person.name}`} className="btn btn-navy" onClick={() => setAccepted((list) => list.filter((name) => name !== person.name))}>Undo</button>
+              </>
+            }
+          >
+            <p className="flex-[1_1_300px] text-[20px] leading-[1.4]">{person.message}</p>
+            <StripeButton filled={on} color={person.color} hint className="btn-outline" aria-label={`Accept ${person.name}`} onClick={() => setAccepted((list) => [...list, person.name])}>Accept</StripeButton>
+          </AcceptRow>
         );
       })}
     </section>
@@ -171,7 +189,7 @@ function Chat() {
   const send = (event: FormEvent) => {
     event.preventDefault();
     if (!draft.trim()) return;
-    setSaid((list) => [...list.slice(-3), draft.trim()]);
+    setSaid((list) => [...list, draft.trim()]);
     setDraft("");
   };
   return (
@@ -185,7 +203,7 @@ function Chat() {
           <Bubble name="Sara" text="Just pushed the new onboarding screens." background="var(--coral)" className="mr-[12%]" />
           <Bubble name="Tom" text="The search works too, give it a try." background="var(--yellow)" className="mr-[24%]" />
           <Bubble name="You" text="Looks great, testing now." background="var(--blue)" className="ml-[24%]" white />
-          {said.map((text, index) => <Bubble key={index} name="You" text={text} background="var(--blue)" className="ml-[24%]" white />)}
+          {said.map((text, index) => index < said.length - 4 ? null : <Bubble key={index} name="You" text={text} background="var(--blue)" className="bubble-in ml-[24%]" white />)}
           <form onSubmit={send} className="mt-2.5 flex gap-2">
             <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={200} aria-label="Try writing a message" placeholder="Message the team" className="field min-w-0 flex-1" />
             <button type="submit" className="btn btn-blue !min-h-[54px]">Send</button>

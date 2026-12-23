@@ -1,5 +1,6 @@
 "use client";
 
+import ChipGroup from "~/app/_components/ChipGroup";
 import { useEffect, useMemo, useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -295,13 +296,7 @@ function SubscriptionPageContent() {
       <div className="wrap pb-24 pt-11">
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
           <h1 className="h1 max-w-[860px]">{t("mbTitle")}</h1>
-          <div role="group" aria-label={t("billingPeriod")} className="chips">
-            {(["monthly", "yearly"] as const).map((option) => (
-              <button key={option} type="button" aria-pressed={billing === option} onClick={() => setBilling(option)} className="chip">
-                {option === "monthly" ? t("billingMonthly") : t("billingYearly")}
-              </button>
-            ))}
-          </div>
+          <ChipGroup label={t("billingPeriod")} value={billing} onChange={setBilling} options={[{ value: "monthly", label: t("billingMonthly") }, { value: "yearly", label: t("billingYearly") }]} />
         </div>
 
         {sessionStatus ? (
@@ -322,7 +317,7 @@ function SubscriptionPageContent() {
         ) : null}
 
         <div aria-hidden="true" className="mt-11 flex h-[250px] flex-col justify-end gap-[5px]">
-          {Array.from({ length: lines }, (_, index) => <span key={index} className="block h-6" style={{ background: LINE_COLORS[index % LINE_COLORS.length] }} />)}
+          {Array.from({ length: lines }, (_, index) => <span key={index} className="line-in block h-6" style={{ background: LINE_COLORS[index % LINE_COLORS.length] }} />)}
         </div>
         <input type="range" min={1} max={MAX_LINES} step={1} value={lines} onChange={(event) => setLines(Number(event.target.value))} aria-label={t("mbSlider")} className="mt-3.5 h-11 w-full accent-blue" />
 

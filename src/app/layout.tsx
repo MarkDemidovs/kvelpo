@@ -64,7 +64,7 @@ export default async function RootLayout({
 
   return (
     <ClerkProvider appearance={clerkTheme} signInUrl="/sign-in" signUpUrl="/sign-up">
-      <html lang={lang} suppressHydrationWarning className={`${archivo.variable} system`}>
+      <html lang={lang} data-scroll-behavior="smooth" suppressHydrationWarning className={`${archivo.variable} system`}>
         <head>
           <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         </head>

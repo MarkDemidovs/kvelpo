@@ -2,24 +2,22 @@
 
 import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import HoldButton from "~/app/_components/HoldButton";
 import ProjectBuilder, { type EditableProject } from "~/app/_components/ProjectBuilder";
 import SignInRequired from "~/app/_components/SignInRequired";
 
-function DeleteProject({ project }: { project: EditableProject }) {
-  const router = useRouter();
-  const [typed, setTyped] = useState("");
+function DeleteProject({ project, onDeleted }: { project: EditableProject; onDeleted: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const matches = typed.trim().toLowerCase() === project.name.trim().toLowerCase();
 
   const remove = async () => {
     setBusy(true);
     setError(null);
     const res = await fetch(`/api/projects/${project.id}`, { method: "DELETE" }).catch(() => null);
     if (res?.ok) {
-      router.push("/projects");
+      onDeleted();
       return;
     }
     setError("The project couldn't be deleted. Please try again.");
@@ -32,11 +30,7 @@ function DeleteProject({ project }: { project: EditableProject }) {
         <h2 className="h4">Delete {project.name} and its chat</h2>
         <p className="mb-[22px] mt-2.5 max-w-[62ch] text-[19px]">The project leaves Explore, its messages are deleted for everyone on the team, and open applications are cancelled. This can&apos;t be undone.</p>
         {error ? <p role="alert" className="mb-4 font-bold">{error}</p> : null}
-        <label htmlFor="delete-name" className="field-label">Type {project.name} to confirm</label>
-        <div className="flex flex-wrap items-center gap-3">
-          <input id="delete-name" value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" className="field !w-[280px] max-w-full" />
-          <button type="button" disabled={!matches || busy} onClick={() => void remove()} className="btn btn-danger !min-h-[54px]">{busy ? "Deleting..." : "Delete project"}</button>
-        </div>
+        <HoldButton onHeld={() => void remove()} busy={busy}>Hold to delete project</HoldButton>
       </div>
     </section>
   );
@@ -47,6 +41,7 @@ export default function EditProjectPage() {
   const { isLoaded, isSignedIn } = useAuth();
   const [project, setProject] = useState<EditableProject | null>(null);
   const [denied, setDenied] = useState(false);
+  const [deleted, setDeleted] = useState(false);
 
   useEffect(() => {
     if (!isSignedIn) return;
@@ -70,11 +65,26 @@ export default function EditProjectPage() {
       </main>
     );
   }
+  if (deleted && project) {
+    return (
+      <main role="status" className="wrap enter pb-28 pt-11">
+        <h1 className="h1 max-w-[900px] [overflow-wrap:anywhere]">{project.name} is deleted.</h1>
+        <p className="lead-lg mb-7 mt-5">The project and its chat are gone for everyone.</p>
+        <Link href="/explore" className="btn btn-blue">Open Explore</Link>
+      </main>
+    );
+  }
   if (!project) return <main className="wrap pt-11" aria-busy="true"><div className="h-[500px] animate-pulse rounded-xl bg-dark-tertiary" /></main>;
   return (
     <>
       <ProjectBuilder project={project} />
-      <DeleteProject project={project} />
+      <DeleteProject
+        project={project}
+        onDeleted={() => {
+          setDeleted(true);
+          window.scrollTo({ top: 0, behavior: "instant" });
+        }}
+      />
     </>
   );
 }

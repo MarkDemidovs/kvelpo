@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { BOOST_OPTIONS, formatPrice, type BoostDays } from "~/lib/pricing";
 import { fill } from "~/lib/i18n";
+import ChipGroup from "./ChipGroup";
 import CheckoutConsents, { type CheckoutConfirmation } from "./CheckoutConsents";
 import { useT } from "./LangProvider";
 
@@ -48,13 +49,7 @@ export function BoostForm({ project, initialDays = BOOST_OPTIONS[0].days, headin
     <>
       <h2 id={headingId} className="h2-sm [overflow-wrap:anywhere]">{fill(t("coTitleBoost"), { name: project.name })}</h2>
       <p className="lead mb-[22px] mt-3.5">{fill(t("bmBody"), { name: project.name })}</p>
-      <div role="group" aria-label={t("bmLength")} className="chips">
-        {options.map((option) => (
-          <button key={option.days} type="button" aria-pressed={option.days === chosen.days} onClick={() => setDays(option.days)} className="chip">
-            {fill(t("bmDays"), { n: option.days })}, {formatPrice(option.price)}
-          </button>
-        ))}
-      </div>
+      <ChipGroup label={t("bmLength")} value={chosen.days} onChange={setDays} options={options.map((option) => ({ value: option.days, label: `${fill(t("bmDays"), { n: option.days })}, ${formatPrice(option.price)}` }))} />
       <div className="mb-[26px] mt-[26px]">
         <CheckoutConsents kind="boost" onChange={setConfirmation} />
       </div>

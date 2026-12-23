@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import SkillPicker from "~/app/_components/SkillPicker";
+import SwapLabel from "~/app/_components/SwapLabel";
 
 export interface ProfileData {
   fullName: string | null;
@@ -98,8 +99,8 @@ export default function ProfileForm({ profile }: { profile: ProfileData }) {
       </div>
       {error ? <p role="alert" className="alert">{error}</p> : null}
       <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" disabled={saving} className="btn btn-blue">{saving ? "Saving..." : "Save profile"}</button>
-        {saved ? <span role="status" className="font-[650]">Saved</span> : null}
+        <button type="submit" disabled={saving} className="btn btn-blue"><SwapLabel on={saved} before="Save profile" after="Saved" /></button>
+        {saved ? <span role="status" className="sr-only">Saved</span> : null}
       </div>
     </form>
   );

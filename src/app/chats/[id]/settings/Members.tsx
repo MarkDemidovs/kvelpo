@@ -173,11 +173,16 @@ function InviteDialog({ details, onClose, onChanged }: { details: ChatDetails; o
 export default function MembersSection({
   details,
   actions,
+  leaving,
+  onUndo,
   onChanged,
   onError,
 }: {
   details: ChatDetails;
   actions: MemberActions;
+  /** Removed a moment ago; Undo still works until `final`. */
+  leaving: { member: TeamMember; final?: boolean } | null;
+  onUndo: () => void;
   onChanged: () => void;
   onError: (text: string) => void;
 }) {
@@ -187,10 +192,12 @@ export default function MembersSection({
   const term = query.trim().toLowerCase();
   const members = details.members.filter((member) => !term || `${member.name} ${member.role}`.toLowerCase().includes(term));
 
+  const count = details.members.filter((member) => member.userId !== leaving?.member.userId).length;
+
   return (
     <section aria-labelledby="sec-members" className="mt-[72px]">
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
-        <h2 id="sec-members" className="h2-sm">{details.members.length} {details.members.length === 1 ? 'person' : 'people'}</h2>
+        <h2 id="sec-members" className="h2-sm">{count} {count === 1 ? 'person' : 'people'}</h2>
         {manager ? <button type="button" onClick={() => setInviting(true)} className={primaryButton}>Invite people</button> : null}
       </div>
       {details.members.length > 8 ? (
@@ -199,25 +206,41 @@ export default function MembersSection({
 
       <ul className="mt-3">
         {members.map((member) => (
-          <li key={member.userId} className="row flex flex-wrap items-center gap-x-5 gap-y-3 !py-[18px]">
-            <PersonStripe index={details.members.indexOf(member)} />
-            <span className="min-w-0 flex-[1_1_220px]">
-              <button type="button" onClick={() => actions.view(member)} className="block text-left text-[20px] font-bold leading-tight [overflow-wrap:anywhere] hover:underline">
-                {member.name}{member.isYou ? ' (you)' : ''}
-              </button>
-              <span className="mt-0.5 block text-[17px] text-fg-secondary">{member.role}{member.online && !member.isYou ? ', online now' : ''}</span>
-            </span>
-            {manager && member.access !== 'owner' && !member.isYou ? (
-              <span className="flex items-center gap-5">
-                <select aria-label={`Access for ${member.name}`} value={member.access} onChange={(event) => actions.setAccess(member, event.target.value === 'admin' ? 'admin' : 'member')} className="field !h-[50px] !w-[146px]">
-                  <option value="admin">Admin</option>
-                  <option value="member">Member</option>
-                </select>
-                <button type="button" onClick={() => actions.remove(member)} aria-label={`Remove ${member.name}`} className="link !text-fg-secondary">Remove</button>
-              </span>
-            ) : (
-              <strong>{ACCESS_LABEL[member.access]}</strong>
-            )}
+          <li key={member.userId}>
+            <div className="fold" data-open={member.userId !== leaving?.member.userId}>
+              <div>
+                <div className="row flex flex-wrap items-center gap-x-5 gap-y-3 !py-[18px]">
+                  <PersonStripe index={details.members.indexOf(member)} />
+                  <span className="min-w-0 flex-[1_1_220px]">
+                    <button type="button" onClick={() => actions.view(member)} className="block text-left text-[20px] font-bold leading-tight [overflow-wrap:anywhere] hover:underline">
+                      {member.name}{member.isYou ? ' (you)' : ''}
+                    </button>
+                    <span className="mt-0.5 block text-[17px] text-fg-secondary">{member.role}{member.online && !member.isYou ? ', online now' : ''}</span>
+                  </span>
+                  {manager && member.access !== 'owner' && !member.isYou ? (
+                    <span className="flex items-center gap-5">
+                      <select aria-label={`Access for ${member.name}`} value={member.access} onChange={(event) => actions.setAccess(member, event.target.value === 'admin' ? 'admin' : 'member')} className="field !h-[50px] !w-[146px]">
+                        <option value="admin">Admin</option>
+                        <option value="member">Member</option>
+                      </select>
+                      <button type="button" onClick={() => actions.remove(member)} aria-label={`Remove ${member.name}`} className="link !text-fg-secondary">Remove</button>
+                    </span>
+                  ) : (
+                    <strong>{ACCESS_LABEL[member.access]}</strong>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="fold" data-open={member.userId === leaving?.member.userId && !leaving.final}>
+              <div role="status">
+                {member.userId === leaving?.member.userId ? (
+                  <p className="row flex flex-wrap items-center justify-between gap-x-5 !py-3">
+                    <span className="[overflow-wrap:anywhere]">{member.name} is being removed from the chat.</span>
+                    <button type="button" onClick={onUndo} className="link">Undo</button>
+                  </p>
+                ) : null}
+              </div>
+            </div>
           </li>
         ))}
       </ul>

@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import AcceptRow from "./AcceptRow";
+import StripeButton from "./StripeButton";
 
 export interface Applicant {
   id: number;
@@ -30,6 +32,8 @@ export default function Applicants({ projectId, applicants, onChanged }: { proje
   const answer = async (applicant: Applicant, status: "accepted" | "rejected") => {
     setBusy(applicant.id);
     setError(null);
+    // The colour starts running at once. If saving fails it runs back.
+    if (status === "accepted") setAnswered((current) => ({ ...current, [applicant.id]: status }));
     try {
       const res = await fetch(`/api/projects/${projectId}/applications/${applicant.id}`, {
         method: "PATCH",
@@ -43,6 +47,11 @@ export default function Applicants({ projectId, applicants, onChanged }: { proje
       setAnswered((current) => ({ ...current, [applicant.id]: status }));
       onChanged();
     } catch (err) {
+      setAnswered((current) => {
+        const rest = { ...current };
+        delete rest[applicant.id];
+        return rest;
+      });
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(null);
@@ -50,7 +59,7 @@ export default function Applicants({ projectId, applicants, onChanged }: { proje
   };
 
   return (
-    <section id="applications" className="band scroll-mt-4 py-[88px]">
+    <section id="applications" className="band py-[88px]">
       <div className="wrap">
         <h2 className="h2 mb-9" aria-live="polite">
           {waiting === 0 ? "Everyone has an answer" : waiting === 1 ? "1 person wants to join" : `${waiting} people want to join`}
@@ -59,33 +68,37 @@ export default function Applicants({ projectId, applicants, onChanged }: { proje
       </div>
       {shown.map((applicant, index) => {
         const result = answered[applicant.id];
+        const color = COLORS[index % COLORS.length]!;
         return (
-          <div key={applicant.id} className="mb-2 flex min-h-[104px] flex-wrap items-center">
-            <div className="bar flex min-h-[104px] min-w-0 shrink-0 grow-0 items-center justify-between gap-5 py-4 pl-[var(--side)] pr-6 text-navy max-md:!basis-full" style={{ flexBasis: result === "accepted" ? "100%" : "36%", background: COLORS[index % COLORS.length], ["--focus" as string]: "#0A1230" }}>
-              <span className="min-w-0">
+          <AcceptRow
+            key={applicant.id}
+            color={color}
+            accepted={result === "accepted"}
+            person={
+              <>
                 <Link href={`/profile/${encodeURIComponent(applicant.clerkUserId)}`} className="block text-[clamp(24px,2.4vw,34px)] font-bold leading-[1.1] tracking-[-0.03em] [font-stretch:112%] [overflow-wrap:anywhere] hover:underline">
                   {personName(applicant.applicantFullName)}
                 </Link>
                 {applicant.roleTitle ?? "Any role"}
+              </>
+            }
+            done={
+              <>
+                <strong className="text-[22px]">On the team</strong>
+                <Link href={`/chats?chat=${projectId}`} className="btn btn-navy">Open chat</Link>
+              </>
+            }
+          >
+            <p className="flex-[1_1_300px] whitespace-pre-line text-[20px] leading-[1.4] [overflow-wrap:anywhere]">{applicant.message?.trim() ? applicant.message : "No message."}</p>
+            {result === "rejected" ? (
+              <strong>Declined</strong>
+            ) : (
+              <span className="flex flex-wrap gap-2">
+                <StripeButton filled={result === "accepted"} color={color} hint className="btn-outline" disabled={busy !== null} onClick={() => void answer(applicant, "accepted")}>Accept</StripeButton>
+                <button type="button" className="btn btn-glass" disabled={busy !== null} onClick={() => void answer(applicant, "rejected")}>Decline</button>
               </span>
-              {result === "accepted" ? (
-                <Link href={`/chats?chat=${projectId}`} className="btn btn-navy md:mr-[clamp(0px,2.6vw,36px)]">On the team. Open chat</Link>
-              ) : null}
-            </div>
-            {result !== "accepted" ? (
-              <div className="flex min-w-0 flex-[1_1_320px] flex-wrap items-center justify-between gap-x-7 gap-y-3.5 py-4 pl-[clamp(18px,2.6vw,40px)] pr-[var(--side)]">
-                <p className="flex-[1_1_300px] whitespace-pre-line text-[20px] leading-[1.4] [overflow-wrap:anywhere]">{applicant.message?.trim() ? applicant.message : "No message."}</p>
-                {result === "rejected" ? (
-                  <strong>Declined</strong>
-                ) : (
-                  <span className="flex flex-wrap gap-2">
-                    <button type="button" className="btn btn-white" disabled={busy !== null} onClick={() => void answer(applicant, "accepted")}>Accept</button>
-                    <button type="button" className="btn btn-glass" disabled={busy !== null} onClick={() => void answer(applicant, "rejected")}>Decline</button>
-                  </span>
-                )}
-              </div>
-            ) : null}
-          </div>
+            )}
+          </AcceptRow>
         );
       })}
     </section>

@@ -1,5 +1,6 @@
 "use client";
 
+import ChipGroup from "./ChipGroup";
 import { useTheme, type Theme } from "./ThemeProvider";
 
 const OPTIONS: { value: Theme; label: string }[] = [
@@ -11,13 +12,5 @@ const OPTIONS: { value: Theme; label: string }[] = [
 /** Light / Dark / System. "System" follows the device. */
 export default function ThemeToggle() {
   const { theme, setTheme } = useTheme();
-  return (
-    <div role="group" aria-label="Theme" className="chips">
-      {OPTIONS.map((option) => (
-        <button key={option.value} type="button" aria-pressed={theme === option.value} onClick={() => setTheme(option.value)} className="chip !px-3.5">
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
+  return <ChipGroup label="Theme" options={OPTIONS} value={theme} onChange={setTheme} chipClass="!px-3.5" />;
 }

@@ -103,6 +103,7 @@ function MessagesContent() {
   useEffect(() => {
     if (!selected || !isSignedIn) return;
     setMessages([]);
+    setSentAfter(Number.POSITIVE_INFINITY);
     setMessagesLoading(true);
     const controller = new AbortController();
     void loadMessages(selected, controller.signal).finally(() => setMessagesLoading(false));
@@ -121,6 +122,9 @@ function MessagesContent() {
     const box = scrollRef.current;
     if (box) box.scrollTop = box.scrollHeight;
   }, [lastMessageId, selectedKey]);
+
+  /** The newest message when Send was pressed. Your own messages after it rise into place. */
+  const [sentAfter, setSentAfter] = useState(Number.POSITIVE_INFINITY);
 
   const send = async (event: FormEvent) => {
     event.preventDefault();
@@ -141,6 +145,7 @@ function MessagesContent() {
               body: JSON.stringify({ message: input }),
             });
       if (!res.ok) throw new Error(await res.text());
+      setSentAfter(messages[messages.length - 1]?.id ?? 0);
       setInput('');
       await loadMessages(selected);
     } catch (err) {
@@ -218,7 +223,7 @@ function MessagesContent() {
                 return (
                   <div
                     key={message.id}
-                    className={`px-[26px] py-[18px] max-md:px-[18px] max-md:py-3.5 ${index === 0 ? 'mt-auto' : ''} ${message.mine ? 'ml-[30%] bg-blue text-white max-md:ml-[14%]' : 'mr-[20%] text-navy max-md:mr-[8%]'}`}
+                    className={`px-[26px] py-[18px] max-md:px-[18px] max-md:py-3.5 ${index === 0 ? 'mt-auto' : ''} ${message.mine && message.id > sentAfter ? 'bubble-in' : ''} ${message.mine ? 'ml-[30%] bg-blue text-white max-md:ml-[14%]' : 'mr-[20%] text-navy max-md:mr-[8%]'}`}
                     style={message.mine ? undefined : { background: color }}
                   >
                     <span className="flex flex-wrap items-baseline justify-between gap-x-4 text-[16px]">
